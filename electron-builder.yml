@@ -405,8 +405,15 @@ nsis:
   include: resources/installer.nsh
 mac:
   target:
+    # Apple Silicon only: onnxruntime-node ships no darwin/x64 binary.
     - target: dmg
-      arch: [arm64, x64]
+      arch: [arm64]
+  # The bundled ffmpeg needs macOS 15.
+  minimumSystemVersion: '15.0'
+  # Programs the app starts: macOS cannot run a file from inside app.asar.
+  asarUnpack:
+    - "node_modules/@remotion/compositor-darwin-arm64/**"
+    - "node_modules/@anthropic-ai/claude-agent-sdk-darwin-arm64/**"
   files:
     # What the asar carries: the built app and the shared SOURCE — the Studio
     # export compiles its render entry at export time and resolves @shared /
@@ -421,3 +428,11 @@ mac:
     - src/**/*
     # CPU-only ORT for mac: win32 binaries never ship in the dmg.
     - "!node_modules/onnxruntime-node/bin/napi-v6/win32/**/*"
+    # Windows packages named in package.json are installed on every platform.
+    # Any depth: electron-builder nests a second copy of rspack's.
+    - "!**/node_modules/@remotion/compositor-win32-x64-msvc/**/*"
+    - "!**/node_modules/@rspack/binding-win32-x64-msvc/**/*"
+    - "!**/node_modules/@tailwindcss/oxide-win32-x64-msvc/**/*"
+    - "!**/node_modules/lightningcss-win32-x64-msvc/**/*"
+    # Windows builds inside packages that carry every platform (bufferutil, bare-*).
+    - "!**/node_modules/**/prebuilds/win32-*/**/*"

@@ -42,6 +42,7 @@ module.exports = async function afterPackCheck(context) {
   console.log(`after-pack-check: ok, ${packages.length} builder-library packages unpacked`);
   await checkEmbeddingRuntime(context);
   checkEsbuildPair(context);
+  checkDarwinBinaries(context);
 };
 
 function filesUnder(dir, base = dir) {
@@ -72,7 +73,8 @@ async function checkEmbeddingRuntime(context) {
 // @esbuild/<platform>-<arch> binary by name, so the esbuild JS main loads and
 // that binary must be one version ("Host version ... does not match binary").
 function checkEsbuildPair(context) {
-  if (context.electronPlatformName !== 'win32') return;
+  const platform = context.electronPlatformName;
+  if (platform !== 'win32' && platform !== 'darwin') return;
   const arch = { 0: 'ia32', 1: 'x64', 3: 'arm64' }[context.arch] ?? String(context.arch);
   const modules = path.join(resourcesDir(context), 'app.asar.unpacked', 'node_modules');
   const versionOf = (dir) => {
@@ -83,9 +85,60 @@ function checkEsbuildPair(context) {
     }
   };
   const host = versionOf('esbuild');
-  const binary = versionOf(path.join('@esbuild', `win32-${arch}`));
+  const binary = versionOf(path.join('@esbuild', `${platform}-${arch}`));
   if (!host || host !== binary) {
-    throw new Error(`after-pack-check: esbuild ${host ?? 'missing'} ships with @esbuild/win32-${arch} ${binary ?? 'missing'}; they must be one version (T140)`);
+    throw new Error(`after-pack-check: esbuild ${host ?? 'missing'} ships with @esbuild/${platform}-${arch} ${binary ?? 'missing'}; they must be one version (T140)`);
   }
-  console.log(`after-pack-check: ok, esbuild ${host} ships with its own win32-${arch} binary`);
+  console.log(`after-pack-check: ok, esbuild ${host} ships with its own ${platform}-${arch} binary`);
 }
+
+const COMPOSITOR = 'node_modules/@remotion/compositor-darwin-arm64';
+
+// Programs the Mac app starts: they must be real files with the executable bit.
+const DARWIN_PROGRAMS = [
+  'node_modules/@esbuild/darwin-arm64/bin/esbuild',
+  `${COMPOSITOR}/ffmpeg`,
+  `${COMPOSITOR}/ffprobe`,
+  `${COMPOSITOR}/remotion`,
+  'node_modules/@anthropic-ai/claude-agent-sdk-darwin-arm64/claude',
+];
+
+// Libraries the OS loader opens: they must be real files.
+const DARWIN_LIBRARIES = [
+  ...['avcodec', 'avdevice', 'avfilter', 'avformat', 'avutil', 'swresample', 'swscale'].map((name) => `${COMPOSITOR}/lib${name}.dylib`),
+  'node_modules/better-sqlite3/build/Release/better_sqlite3.node',
+  'node_modules/onnxruntime-node/bin/napi-v6/darwin/arm64/onnxruntime_binding.node',
+  'node_modules/@rspack/binding-darwin-arm64/rspack.darwin-arm64.node',
+];
+
+// sharp puts its version in the file name.
+const SHARP_BINDING = /^node_modules\/@img\/sharp-darwin-arm64\/lib\/[^/]+\.node$/;
+
+/** Problems in a darwin-arm64 app.asar.unpacked, given each file's mode by relative path (forward slashes). */
+function darwinBinaryProblems(modes) {
+  const problems = [];
+  for (const file of [...DARWIN_PROGRAMS, ...DARWIN_LIBRARIES]) {
+    if (!modes.has(file)) problems.push(`${file} is missing from app.asar.unpacked`);
+  }
+  for (const file of DARWIN_PROGRAMS) {
+    if (modes.has(file) && (modes.get(file) & 0o111) !== 0o111) problems.push(`${file} is not executable`);
+  }
+  if (![...modes.keys()].some((file) => SHARP_BINDING.test(file))) {
+    problems.push('@img/sharp-darwin-arm64 has no .node binding in app.asar.unpacked');
+  }
+  return problems;
+}
+
+function checkDarwinBinaries(context) {
+  if (context.electronPlatformName !== 'darwin') return;
+  const unpacked = path.join(resourcesDir(context), 'app.asar.unpacked');
+  const modes = new Map(filesUnder(unpacked).map((file) => [file, fs.statSync(path.join(unpacked, file)).mode]));
+  const problems = darwinBinaryProblems(modes);
+  if (problems.length > 0) {
+    throw new Error(`after-pack-check: ${problems.length} darwin-arm64 binary problem(s): ${problems.join('; ')}`);
+  }
+  console.log('after-pack-check: ok, darwin-arm64 binaries unpacked and executable');
+}
+
+module.exports.darwinBinaryProblems = darwinBinaryProblems;
+module.exports.checkEsbuildPair = checkEsbuildPair;
