@@ -1,5 +1,6 @@
 import { spawn } from 'child_process';
 import { logEngine } from '../../../logging/log-engine';
+import { ffmpegEnv } from '../../platform/ffmpeg-env';
 
 const log = logEngine.createLogger('StudioProxyHwaccel');
 
@@ -45,6 +46,7 @@ async function probeAdapter(ffmpeg: string, index: number): Promise<string> {
     // and prints "Using device …" before complaining there is nothing to do.
     const proc = spawn(ffmpeg, ['-hide_banner', '-loglevel', 'verbose', '-init_hw_device', `d3d11va=dx:${index}`], {
       stdio: ['ignore', 'ignore', 'pipe'],
+      env: ffmpegEnv(ffmpeg),
     });
     let stderr = '';
     proc.stderr.on('data', (chunk: Buffer) => (stderr += chunk.toString()));

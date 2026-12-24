@@ -1,6 +1,7 @@
 import { spawn } from 'child_process';
 import os from 'os';
 import { getRemotionBinariesDir } from '../../utils/paths';
+import { ffmpegEnv } from '../../platform/ffmpeg-env';
 
 /** ffmpeg/ffprobe come from Remotion's bundled binaries — the app ships no
  *  copies of its own (see docs/studio/PLAN.md §3). */
@@ -52,6 +53,7 @@ export async function runFfmpeg(
   await new Promise<void>((resolve, reject) => {
     const proc = spawn(binary, args, {
       stdio: ['ignore', options.onStdout ? 'pipe' : 'ignore', 'pipe'],
+      env: ffmpegEnv(binary),
     });
 
     if (options.priority && proc.pid !== undefined) {

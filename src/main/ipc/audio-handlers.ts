@@ -6,6 +6,7 @@ import fs from 'fs/promises';
 import path from 'path';
 import { IPC } from '../../shared/ipc/channels';
 import { getRemotionBinariesDir } from '../utils/paths';
+import { ffmpegEnv } from '../platform/ffmpeg-env';
 
 const WAV_EXTENSIONS = new Set(['.wav']);
 
@@ -38,7 +39,7 @@ async function ensureWav(inputPath: string): Promise<{ wavPath: string; isTemp: 
       '-ac', '1',
       '-f', 'wav',
       '-y', wavPath,
-    ], { stdio: ['pipe', 'pipe', 'pipe'] });
+    ], { stdio: ['pipe', 'pipe', 'pipe'], env: ffmpegEnv(ffmpegExe) });
 
     let stderr = '';
     proc.stderr?.on('data', (d: Buffer) => { stderr += d.toString(); });

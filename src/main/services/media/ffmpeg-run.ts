@@ -8,8 +8,22 @@
 
 import { spawn } from 'child_process';
 import { getRemotionBinariesDir } from '../../utils/paths';
+import { ffmpegEnv } from '../../platform/ffmpeg-env';
+import { logEngine } from '../../../logging/log-engine';
+import { UserError } from '../../../shared/errors/user-error';
 
 export type FfmpegBinary = 'ffmpeg' | 'ffprobe';
+
+const log = logEngine.createLogger('FfmpegRun');
+
+/** What the macOS loader writes when it kills a binary before it starts. */
+const LOADER_FAILURE = /Library not loaded|^dyld(\[\d+\])?:/m;
+
+/** A binary that did not run or was killed: the screen gets a plain sentence, the log the detail. */
+function didNotRun(binary: FfmpegBinary, detail: string): UserError {
+  log.error(`${binary} did not run`, undefined, { detail });
+  return new UserError("The video tool couldn't run. Restart the app and try again.");
+}
 
 async function binaryPath(type: FfmpegBinary): Promise<string> {
   const { RenderInternals } = await import('@remotion/renderer');
@@ -51,6 +65,7 @@ export async function runFfmpeg(args: string[], opts: RunFfmpegOptions = {}): Pr
     const proc = spawn(exe, ['-hide_banner', '-nostdin', '-y', ...args], {
       stdio: ['ignore', 'ignore', 'pipe'],
       windowsHide: true,
+      env: ffmpegEnv(exe),
     });
     let stderr = '';
     let cancelled = false;
@@ -67,12 +82,13 @@ export async function runFfmpeg(args: string[], opts: RunFfmpegOptions = {}): Pr
     });
     proc.on('error', (err) => {
       opts.signal?.removeEventListener('abort', onAbort);
-      reject(new Error(`Failed to start ffmpeg: ${err.message}`));
+      reject(didNotRun('ffmpeg', err.message));
     });
-    proc.on('close', (code) => {
+    proc.on('close', (code, signal) => {
       opts.signal?.removeEventListener('abort', onAbort);
       if (cancelled) reject(new Error('Cancelled.'));
       else if (code === 0) resolve();
+      else if (code === null || LOADER_FAILURE.test(stderr)) reject(didNotRun('ffmpeg', `${signal}: ${stderr.trim()}`));
       else reject(new Error(`ffmpeg exited with code ${code}: ${stderr.split('\n').filter(Boolean).slice(-6).join(' | ')}`));
     });
   });
@@ -113,14 +129,18 @@ export async function probeMedia(filePath: string): Promise<MediaProbe> {
     const proc = spawn(
       exe,
       ['-v', 'error', '-print_format', 'json', '-show_format', '-show_streams', toFfmpegPath(filePath)],
-      { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true },
+      { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, env: ffmpegEnv(exe) },
     );
     let stdout = '';
     let stderr = '';
     proc.stdout?.on('data', (d: Buffer) => (stdout += d.toString()));
     proc.stderr?.on('data', (d: Buffer) => (stderr += d.toString()));
-    proc.on('error', (err) => reject(new Error(`Failed to start ffprobe: ${err.message}`)));
-    proc.on('close', (code) => (code === 0 ? resolve(stdout) : reject(new Error(`ffprobe exited with code ${code}: ${stderr.trim()}`))));
+    proc.on('error', (err) => reject(didNotRun('ffprobe', err.message)));
+    proc.on('close', (code, signal) => {
+      if (code === 0) resolve(stdout);
+      else if (code === null || LOADER_FAILURE.test(stderr)) reject(didNotRun('ffprobe', `${signal}: ${stderr.trim()}`));
+      else reject(new Error(`ffprobe exited with code ${code}: ${stderr.trim()}`));
+    });
   });
   const data = JSON.parse(json) as ProbeJson;
   const video = data.streams?.find((s) => s.codec_type === 'video');

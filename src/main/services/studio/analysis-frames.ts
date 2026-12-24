@@ -13,6 +13,7 @@
 
 import { spawn } from 'child_process';
 import os from 'os';
+import { ffmpegEnv } from '../../platform/ffmpeg-env';
 
 /**
  * Frames decoded ahead of the one being analysed. 1 = the next frame's decode
@@ -93,7 +94,7 @@ export async function streamAnalysisFrames(
   const args = frameFeedArgs(options, size);
 
   return new Promise<number>((resolve, reject) => {
-    const proc = spawn(options.ffmpeg, args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+    const proc = spawn(options.ffmpeg, args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, env: ffmpegEnv(options.ffmpeg) });
     if (proc.pid !== undefined) {
       try {
         os.setPriority(proc.pid, os.constants.priority.PRIORITY_BELOW_NORMAL);

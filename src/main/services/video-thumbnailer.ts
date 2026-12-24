@@ -4,6 +4,7 @@ import { execFile } from 'child_process';
 import { logEngine } from '../../logging/log-engine';
 import { getRemotionBinariesDir } from '../utils/paths';
 import { getThumbnailsDir } from './video-studio-files';
+import { ffmpegEnv } from '../platform/ffmpeg-env';
 
 const log = logEngine.createLogger('VideoThumbnailer');
 
@@ -43,7 +44,7 @@ export async function extractThumbnail(
           '-y',
           outputPath,
         ],
-        { timeout: 20_000 },
+        { timeout: 20_000, env: ffmpegEnv(ffmpegExe) },
         (error) => {
           if (error) {
             log.warn('Thumbnail extraction failed', { error: error.message });

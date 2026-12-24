@@ -26,6 +26,7 @@
 import { spawn } from 'child_process';
 import { getFfmpegBinary, runFfmpeg } from '../ffmpeg-bin';
 import type { ExportColorPolicy, ExportEngineProduct } from './types';
+import { ffmpegEnv } from '../../../platform/ffmpeg-env';
 
 export type VideoDemuxer = NonNullable<ExportEngineProduct['videoDemuxer']>;
 
@@ -82,6 +83,7 @@ export async function probeStreams(filePath: string, demuxer?: VideoDemuxer): Pr
   const output = await new Promise<string>((resolve, reject) => {
     const proc = spawn(ffprobe, ['-v', 'error', ...demuxerArgs(demuxer), '-print_format', 'json', '-show_format', '-show_streams', filePath], {
       stdio: ['ignore', 'pipe', 'pipe'],
+      env: ffmpegEnv(ffprobe),
     });
     let stdout = '';
     let stderr = '';

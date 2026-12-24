@@ -11,6 +11,7 @@
 import { spawn } from 'child_process';
 import path from 'path';
 import { parseFrameRate, type FrameRate } from './passthrough-ffmpeg';
+import { ffmpegEnv } from '../../../platform/ffmpeg-env';
 
 export interface SourceProbe {
   frameRate: FrameRate;
@@ -41,6 +42,7 @@ export async function probeSource(ffprobe: string, file: string, signal?: AbortS
   const output = await new Promise<string>((resolve, reject) => {
     const proc = spawn(ffprobe, ['-v', 'error', '-print_format', 'json', '-show_entries', 'stream=codec_type,r_frame_rate,avg_frame_rate,start_time,time_base,pix_fmt', file], {
       stdio: ['ignore', 'pipe', 'pipe'],
+      env: ffmpegEnv(ffprobe),
     });
     let stdout = '';
     let stderr = '';

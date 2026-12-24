@@ -10,6 +10,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../utils/paths', () => ({ getRemotionBinariesDir: () => null }));
 
+const { ffmpegEnv } = await import('../../platform/ffmpeg-env');
 const { measureLoudness, normalizeAudioFile, summarizeFfmpegError } = await import('./audio-normalize');
 const { getFfmpegBinary, runFfmpeg } = await import('../studio/ffmpeg-bin');
 const { gaplessDuration, readMp3Gapless } = await import('../studio/mp3-gapless');
@@ -116,7 +117,7 @@ async function fixture(name: string, samples: Float64Array): Promise<string> {
 async function mp3Duration(p: string): Promise<number> {
   const ffprobe = await getFfmpegBinary('ffprobe');
   const out = await new Promise<string>((resolve, reject) => {
-    execFile(ffprobe, ['-v', 'error', '-show_entries', 'format=duration', '-of', 'default=nw=1:nk=1', p], (err, stdout) =>
+    execFile(ffprobe, ['-v', 'error', '-show_entries', 'format=duration', '-of', 'default=nw=1:nk=1', p], { env: ffmpegEnv(ffprobe) }, (err, stdout) =>
       err ? reject(err) : resolve(stdout),
     );
   });

@@ -8,6 +8,7 @@ import { existsSync } from 'fs';
 import path from 'path';
 import { spawn } from 'child_process';
 import { getRemotionBinariesDir } from '../../utils/paths';
+import { ffmpegEnv } from '../../platform/ffmpeg-env';
 
 // Audio container extensions usable as-is (no ffmpeg extraction needed).
 const AUDIO_EXTENSIONS = new Set(['mp3', 'wav', 'm4a', 'flac', 'ogg', 'aac', 'opus']);
@@ -46,7 +47,7 @@ export async function extractAudioToWav(
     const proc = spawn(
       ffmpegExe,
       ['-i', inputPath, '-ar', '16000', '-ac', '1', '-f', 'wav', '-y', outputPath],
-      { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true },
+      { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, env: ffmpegEnv(ffmpegExe) },
     );
 
     const onAbort = () => {

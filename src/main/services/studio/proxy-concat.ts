@@ -1,5 +1,6 @@
 import { spawn } from 'child_process';
 import type { ProxySegment } from './proxy-segments';
+import { ffmpegEnv } from '../../platform/ffmpeg-env';
 
 /**
  * Timing facts the join needs, read from a container header (no decode).
@@ -28,7 +29,7 @@ export async function readTiming(ffprobe: string, file: string): Promise<MediaTi
       '-of',
       'json',
       file,
-    ]);
+    ], { env: ffmpegEnv(ffprobe) });
     let stdout = '';
     let stderr = '';
     proc.stdout.on('data', (chunk: Buffer) => (stdout += chunk.toString()));

@@ -1,4 +1,5 @@
 import { spawn } from 'child_process';
+import { ffmpegEnv } from '../../main/platform/ffmpeg-env';
 
 /**
  * Audio preparation for chunked cloud transcription (OpenRouter).
@@ -43,6 +44,7 @@ export async function convertToPcmWav(
     const proc = spawn(ffmpegExe, buildPcmWavArgs(inputPath, outputPath), {
       stdio: ['ignore', 'ignore', 'pipe'],
       windowsHide: true,
+      env: ffmpegEnv(ffmpegExe),
     });
     const onAbort = () => {
       proc.kill('SIGTERM');

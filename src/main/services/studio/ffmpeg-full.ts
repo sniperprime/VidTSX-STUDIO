@@ -26,6 +26,7 @@ import {
   parseHardwareEncoders,
   type ProxyGpuEncoder,
 } from './proxy-encoders';
+import { ffmpegEnv } from '../../platform/ffmpeg-env';
 
 const log = logEngine.createLogger('StudioFfmpegFull');
 
@@ -134,7 +135,7 @@ export function isFfmpegFullDownloading(): boolean {
 
 function runToExit(binary: string, args: string[]): Promise<{ code: number | null; stdout: string }> {
   return new Promise((resolve) => {
-    const proc = spawn(binary, args, { stdio: ['ignore', 'pipe', 'ignore'] });
+    const proc = spawn(binary, args, { stdio: ['ignore', 'pipe', 'ignore'], env: ffmpegEnv(binary) });
     let stdout = '';
     proc.stdout.on('data', (chunk: Buffer) => (stdout += chunk.toString()));
     proc.on('error', () => resolve({ code: null, stdout }));

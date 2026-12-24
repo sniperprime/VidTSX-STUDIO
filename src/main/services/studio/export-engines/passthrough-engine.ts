@@ -49,6 +49,7 @@ import { ffprobeBeside, probeSource, type SourceProbe } from './passthrough-prob
 import { ticksPerFrame } from './passthrough-slow';
 import { progressMessage, type SpanTiming } from './passthrough-progress';
 import type { ExportEngine, ExportEngineInput, ExportEngineProduct } from './types';
+import { ffmpegEnv } from '../../../platform/ffmpeg-env';
 
 const log = logEngine.createLogger('PassthroughEngine');
 
@@ -341,7 +342,7 @@ export async function producePiece(
 export async function countPackets(ffprobe: string, file: string, signal: AbortSignal): Promise<number> {
   const { spawn } = await import('child_process');
   const output = await new Promise<string>((resolve, reject) => {
-    const proc = spawn(ffprobe, ['-v', 'error', '-select_streams', 'v:0', '-count_packets', '-show_entries', 'stream=nb_read_packets', '-of', 'csv=p=0', file], { stdio: ['ignore', 'pipe', 'pipe'] });
+    const proc = spawn(ffprobe, ['-v', 'error', '-select_streams', 'v:0', '-count_packets', '-show_entries', 'stream=nb_read_packets', '-of', 'csv=p=0', file], { stdio: ['ignore', 'pipe', 'pipe'], env: ffmpegEnv(ffprobe) });
     let stdout = '';
     let stderr = '';
     proc.stdout.on('data', (c: Buffer) => { stdout += c.toString(); });

@@ -23,6 +23,7 @@ import { RenderInternals } from '@remotion/renderer';
 import { logEngine } from '../../logging/log-engine';
 import { getRemotionBinariesDir } from '../utils/paths';
 import type { RenderHardwareAcceleration } from '../../shared/ipc/types';
+import { ffmpegEnv } from '../platform/ffmpeg-env';
 
 const log = logEngine.createLogger('HwEncoderProbe');
 
@@ -74,7 +75,7 @@ function runFfmpeg(args: string[]): Promise<{ ok: boolean; stderr: string; error
     execFile(
       ffmpeg,
       args,
-      { cwd: path.dirname(ffmpeg), timeout: PROBE_TIMEOUT_MS, windowsHide: true, encoding: 'utf8' },
+      { cwd: path.dirname(ffmpeg), timeout: PROBE_TIMEOUT_MS, windowsHide: true, encoding: 'utf8', env: ffmpegEnv(ffmpeg) },
       (err, _stdout, stderr) => resolve({ ok: !err, stderr: String(stderr ?? ''), error: err ? err.message : '' }),
     );
   });

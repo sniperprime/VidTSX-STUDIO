@@ -5,6 +5,7 @@ import crypto from 'crypto';
 import { spawn, type ChildProcess } from 'child_process';
 import fs from 'fs/promises';
 import { getRemotionBinariesDir } from '../utils/paths';
+import { ffmpegEnv } from '../platform/ffmpeg-env';
 
 const log = logEngine.createLogger('FrameExtractor');
 import archiver from 'archiver';
@@ -65,7 +66,7 @@ export async function probeVideo(filePath: string): Promise<VideoProbeResult> {
     ];
     let stdout = '';
     let stderr = '';
-    const proc = spawn(ffprobePath, args);
+    const proc = spawn(ffprobePath, args, { env: ffmpegEnv(ffprobePath) });
     proc.stdout.on('data', (chunk: Buffer) => { stdout += chunk.toString(); });
     proc.stderr.on('data', (chunk: Buffer) => { stderr += chunk.toString(); });
     proc.on('close', (code) => {
@@ -206,7 +207,7 @@ export async function extractFrames(
   });
 
   await new Promise<void>((resolve, reject) => {
-    const proc = spawn(ffmpegPath, args, { windowsHide: true });
+    const proc = spawn(ffmpegPath, args, { windowsHide: true, env: ffmpegEnv(ffmpegPath) });
     activeProcess = proc;
 
     let stderr = '';

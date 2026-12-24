@@ -9,6 +9,7 @@ import { enqueueDownload } from './download-manager';
 import { parseWhisperJson } from './whisper-output';
 import { WHISPER_MODEL_DEFINITIONS } from './whisper-models';
 import type { WhisperModelDefinition } from './whisper-models';
+import { ffmpegEnv } from '../platform/ffmpeg-env';
 
 export interface WhisperModel extends WhisperModelDefinition {
   downloaded: boolean;
@@ -255,6 +256,7 @@ async function extractAudio(
       ],
       {
         stdio: ['pipe', 'pipe', 'pipe'],
+        env: ffmpegEnv(ffmpegExe),
       }
     );
 

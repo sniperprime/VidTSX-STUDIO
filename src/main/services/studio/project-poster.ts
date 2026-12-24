@@ -8,6 +8,7 @@ import { getProjectCacheDir } from './studio-paths';
 import { loadProject } from './project-store';
 import { POSTER_REL_PATH } from './project-poster-paths';
 import { pickPosterSource, posterSignature, type PosterSource } from './project-poster-pick';
+import { ffmpegEnv } from '../../platform/ffmpeg-env';
 
 // Project posters (V1 completion plan §2.6): one JPEG per project, written
 // from the save handler (debounced) and when the editor closes the project.
@@ -65,7 +66,7 @@ async function extractFrame(sourceFile: string, sourceTime: number, outputPath: 
     '-y', tmpPath,
   ];
   await new Promise<void>((resolve, reject) => {
-    execFile(ffmpeg, args, { timeout: FFMPEG_TIMEOUT_MS }, (error) => (error ? reject(error) : resolve()));
+    execFile(ffmpeg, args, { timeout: FFMPEG_TIMEOUT_MS, env: ffmpegEnv(ffmpeg) }, (error) => (error ? reject(error) : resolve()));
   });
   await fs.rename(tmpPath, outputPath);
 }

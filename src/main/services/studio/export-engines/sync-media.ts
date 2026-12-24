@@ -11,6 +11,7 @@ import { runFfmpeg } from '../ffmpeg-bin';
 import { parseWavPcm16 } from './audio-offset';
 import type { SyncSize } from '../../../../shared/studio/sync-probes';
 import { SYNC_AUDIO_RATE, SYNC_FRAME_STATS_FMT, parseFrameStats, type DecodedFrameTime } from './sync-measure';
+import { ffmpegEnv } from '../../../platform/ffmpeg-env';
 
 export interface MediaFacts {
   width: number;
@@ -34,6 +35,7 @@ export async function probeMedia(ffprobe: string, file: string, signal?: AbortSi
   const stdout = await new Promise<string>((resolve, reject) => {
     const proc = spawn(ffprobe, ['-v', 'error', '-print_format', 'json', '-show_entries', 'stream=codec_type,width,height,r_frame_rate,duration:format=duration', file], {
       stdio: ['ignore', 'pipe', 'pipe'],
+      env: ffmpegEnv(ffprobe),
     });
     let out = '';
     let err = '';

@@ -7,6 +7,7 @@ import { isContentSafetyBypassed } from '../../../content-safety-engine/dev-bypa
 import { getTempDir } from '../../utils/paths';
 import { getFfmpegBinary, runFfmpeg } from '../studio/ffmpeg-bin';
 import { logEngine } from '../../../logging/log-engine';
+import { ffmpegEnv } from '../../platform/ffmpeg-env';
 
 const log = logEngine.createLogger('ContentSafety');
 
@@ -34,7 +35,7 @@ async function probeVideo(filePath: string): Promise<VideoProbe> {
         '-of', 'json',
         filePath,
       ],
-      { windowsHide: true },
+      { windowsHide: true, env: ffmpegEnv(ffprobe) },
     );
     let out = '';
     let errTail = '';

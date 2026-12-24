@@ -15,6 +15,7 @@ import { isUserError, rawErrorMessage, toUserMessage } from '../../../shared/err
 import { parseSvgDimensions } from './svg-dimensions';
 import { gaplessDuration, readMp3Gapless } from './mp3-gapless';
 import { streamHasAlpha } from './probe-alpha';
+import { ffmpegEnv } from '../../platform/ffmpeg-env';
 
 const log = logEngine.createLogger('StudioMediaImport');
 
@@ -107,7 +108,7 @@ export async function probeMedia(filePath: string, kind: StudioAssetKind): Promi
     const args = ['-v', 'quiet', '-print_format', 'json', '-show_format', '-show_streams', filePath];
     let stdout = '';
     let stderr = '';
-    const proc = spawn(ffprobePath, args);
+    const proc = spawn(ffprobePath, args, { env: ffmpegEnv(ffprobePath) });
     proc.stdout.on('data', (chunk: Buffer) => { stdout += chunk.toString(); });
     proc.stderr.on('data', (chunk: Buffer) => { stderr += chunk.toString(); });
     proc.on('close', (code) => {
@@ -195,7 +196,7 @@ async function generateThumbnail(
     const seek = kind === 'video' ? ['-ss', String(Math.min(1, duration / 2))] : [];
     const args = [...seek, '-i', filePath, '-frames:v', '1', '-vf', 'scale=320:-2', '-q:v', '5', '-y', outputPath];
     await new Promise<void>((resolve, reject) => {
-      execFile(ffmpegExe, args, { timeout: 20_000 }, (error) => (error ? reject(error) : resolve()));
+      execFile(ffmpegExe, args, { timeout: 20_000, env: ffmpegEnv(ffmpegExe) }, (error) => (error ? reject(error) : resolve()));
     });
     return relPath.replace(/\\/g, '/');
   } catch (err) {

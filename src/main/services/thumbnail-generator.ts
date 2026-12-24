@@ -3,6 +3,7 @@ import path from 'path';
 import { execFile } from 'child_process';
 import fs from 'fs/promises';
 import { getRemotionBinariesDir } from '../utils/paths';
+import { ffmpegEnv } from '../platform/ffmpeg-env';
 
 const log = logEngine.createLogger('Thumbnail');
 
@@ -44,7 +45,7 @@ export async function generateThumbnail(
           '-y',
           outputPath,
         ],
-        { timeout: 30000 },
+        { timeout: 30000, env: ffmpegEnv(ffmpegExe) },
         (error) => {
           if (error) {
             log.warn('Thumbnail generation failed', { error: error.message });

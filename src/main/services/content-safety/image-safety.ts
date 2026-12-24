@@ -12,6 +12,7 @@ import { recordBlocked } from './blocked-counters';
 import { getContentSafetyDir } from '../../utils/paths';
 import { getFfmpegBinary } from '../studio/ffmpeg-bin';
 import { logEngine } from '../../../logging/log-engine';
+import { ffmpegEnv } from '../../platform/ffmpeg-env';
 
 const log = logEngine.createLogger('ContentSafety');
 
@@ -82,7 +83,7 @@ async function decodeWithFfmpeg(buffer: Buffer, size: number): Promise<Uint8Arra
       '-vf', `scale=${size}:${size}`,
       '-f', 'image2pipe', '-c:v', 'png',
       'pipe:1',
-    ], { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
+    ], { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, env: ffmpegEnv(binary) });
     const chunks: Buffer[] = [];
     let stderrTail = '';
     proc.stdout.on('data', (c: Buffer) => chunks.push(c));
