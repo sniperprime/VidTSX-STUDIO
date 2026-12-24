@@ -1,3 +1,4 @@
+import { mkdirSync } from 'fs';
 import { app, BrowserWindow, Menu } from 'electron';
 import { initCrashReporting } from './services/crash-reporting';
 import { registerProcessCrashLogging } from './services/process-crash-logging';
@@ -5,6 +6,8 @@ import { showSplash, type SplashHandle } from './splash-window';
 import { startedByWindows } from './services/background/start-rules';
 import { appUserModelId } from './services/app-identity';
 import { installQuietWindows } from './utils/quiet-windows';
+import { applyRenderBrowserCwd } from './platform/render-browser-location';
+import { augmentToolPath } from './platform/tool-path';
 
 /**
  * Bootstrap. Keep this file's imports light: everything it imports statically
@@ -36,6 +39,19 @@ if (!gotSingleInstanceLock) {
 // Windows taskbar grouping + toast notification identity
 if (process.platform === 'win32') {
   app.setAppUserModelId(appUserModelId(app.isPackaged));
+}
+
+// Opened from Finder the app starts in "/" with a bare PATH: keep the render browser in the
+// app data folder and find Homebrew and npm tools. Before app-main and any child process.
+applyRenderBrowserCwd({
+  platform: process.platform,
+  isPackaged: app.isPackaged,
+  userData: app.getPath('userData'),
+  mkdir: (dir) => mkdirSync(dir, { recursive: true }),
+  chdir: (dir) => process.chdir(dir),
+});
+if (process.platform === 'darwin') {
+  process.env.PATH = augmentToolPath(process.env, process.platform, app.getPath('home'));
 }
 
 Menu.setApplicationMenu(null);
