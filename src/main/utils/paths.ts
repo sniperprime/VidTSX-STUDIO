@@ -4,6 +4,7 @@ import fs from 'fs/promises';
 import { getAiRuntimeDevOverrides } from '../services/ai-runtime/dev-overrides';
 import { slugifyName } from '../services/agents/tools/workspace-files';
 import { getAudioModelsDir } from '../services/audio-models';
+import { remotionCompositorPackage } from '../platform/remotion-binaries';
 
 export function getAppRoot(): string {
   if (app.isPackaged) {
@@ -120,19 +121,14 @@ export function getSkillsDir(): string {
 }
 
 // Override for RenderInternals.getExecutablePath({ binariesDirectory }). Default
-// resolution returns __dirname of @remotion/compositor-win32-x64-msvc, which lives
-// inside app.asar in packaged builds — and Windows can't spawn .exe from inside asar.
-// The .exe is unpacked via electron-builder's auto-unpack heuristic; we point Remotion
-// at the unpacked location explicitly. Returns null in dev so Remotion's default wins.
+// resolution returns __dirname of the @remotion/compositor-* package, which lives
+// inside app.asar in packaged builds, and a binary can't be spawned from inside asar.
+// electron-builder's auto-unpack heuristic unpacks the binaries; we point Remotion
+// there. Returns null in dev or on an unbuilt target so Remotion's default wins.
 export function getRemotionBinariesDir(): string | null {
   if (!app.isPackaged) return null;
-  return path.join(
-    process.resourcesPath,
-    'app.asar.unpacked',
-    'node_modules',
-    '@remotion',
-    'compositor-win32-x64-msvc',
-  );
+  const name = remotionCompositorPackage(process.platform, process.arch);
+  return name && path.join(process.resourcesPath, 'app.asar.unpacked', 'node_modules', '@remotion', name);
 }
 
 /**
