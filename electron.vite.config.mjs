@@ -48,12 +48,12 @@ export default defineConfig({
         },
         output: {
           entryFileNames: '[name].js',
-          // Point esbuild at its asar.unpacked .exe BEFORE any require() runs.
+          // Point esbuild at its asar.unpacked binary BEFORE any require() runs.
           // esbuild reads ESBUILD_BINARY_PATH at module-load (lib/main.js:1604), so
           // setting it from inside the bundle is too late — rollup hoists the
           // require("esbuild") above any side-effect code.
           banner: (chunk) => chunk.fileName === 'index.js'
-            ? "try { if (process.platform === 'win32' && require('electron').app.isPackaged) { process.env.ESBUILD_BINARY_PATH = require('path').join(process.resourcesPath, 'app.asar.unpacked', 'node_modules', '@esbuild', 'win32-x64', 'esbuild.exe'); } } catch (e) {}"
+            ? "try { if (process.platform === 'win32' && require('electron').app.isPackaged) { process.env.ESBUILD_BINARY_PATH = require('path').join(process.resourcesPath, 'app.asar.unpacked', 'node_modules', '@esbuild', 'win32-x64', 'esbuild.exe'); } else if (process.platform === 'darwin' && process.arch === 'arm64' && require('electron').app.isPackaged) { process.env.ESBUILD_BINARY_PATH = require('path').join(process.resourcesPath, 'app.asar.unpacked', 'node_modules', '@esbuild', 'darwin-arm64', 'bin', 'esbuild'); } } catch (e) {}"
             : '',
         },
       },
