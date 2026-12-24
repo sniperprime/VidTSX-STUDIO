@@ -20,20 +20,22 @@ import {
   requiresExplicitThinkingDisplay,
   resolveEffort,
 } from "./claude-capabilities";
-import { BUNDLED_CLAUDE_EXE_SEGMENTS } from "./claude-bundled-path";
+import { bundledClaudeSegments } from "./claude-bundled-path";
 import { assistantErrorCategory, loggableErrorText, plainApiErrorMessage } from "./claude-result-error";
 
 const log = logEngine.createLogger('ClaudeProvider');
 
-// Bundled claude.exe lives inside app.asar in packaged builds; the SDK's default
-// path resolution returns the asar-internal path, which Windows can't spawn. The
-// .exe is unpacked by electron-builder's auto-unpack of .exe files — point the
-// SDK at the unpacked copy explicitly. Returns undefined in dev so the SDK falls
-// back to its own resolution (which works against system-installed claude).
+// The bundled Claude binary lives inside app.asar in packaged builds; the SDK's
+// default path resolution returns the asar-internal path, which the OS can't
+// spawn. electron-builder unpacks it (auto-unpack of .exe files on Windows,
+// mac.asarUnpack on macOS) — point the SDK at the unpacked copy explicitly.
+// Returns undefined in dev so the SDK falls back to its own resolution (which
+// works against system-installed claude).
 function getBundledClaudeCodePath(): string | undefined {
   if (process.defaultApp) return undefined;
-  if (process.platform !== "win32") return undefined;
-  return path.join(process.resourcesPath, "app.asar.unpacked", ...BUNDLED_CLAUDE_EXE_SEGMENTS);
+  const segments = bundledClaudeSegments(process.platform, process.arch);
+  if (!segments) return undefined;
+  return path.join(process.resourcesPath, "app.asar.unpacked", ...segments);
 }
 
 const SESSION_IDLE_TIMEOUT_MS = 120_000;

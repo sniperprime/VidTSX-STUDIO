@@ -1,7 +1,7 @@
 import { spawn } from 'child_process';
 import fs from 'fs';
 import path from 'path';
-import { BUNDLED_CLAUDE_EXE_SEGMENTS } from '../../engine/providers/claude-bundled-path';
+import { bundledClaudeSegments } from '../../engine/providers/claude-bundled-path';
 import { logEngine } from '../../logging/log-engine';
 
 const log = logEngine.createLogger('ClaudeSignIn');
@@ -38,8 +38,11 @@ export interface ClaudeExeLocation {
 /** The exe the app runs (claude-provider.ts), or null where none ships. */
 export function resolveBundledClaudeExe(loc: ClaudeExeLocation): string | null {
   if (loc.platform !== 'win32') return null;
+  // Windows ships x64 only.
+  const segments = bundledClaudeSegments('win32', 'x64');
+  if (!segments) return null;
   const root = loc.packaged ? path.join(loc.resourcesPath, 'app.asar.unpacked') : loc.appPath;
-  return path.join(root, ...BUNDLED_CLAUDE_EXE_SEGMENTS);
+  return path.join(root, ...segments);
 }
 
 export interface ClaudeSignInLaunch {
