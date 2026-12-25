@@ -13,9 +13,10 @@ interface PackContext {
   packager: { appInfo: { productFilename: string } };
 }
 
-const { darwinBinaryProblems, checkEsbuildPair } = createRequire(import.meta.url)('./after-pack-check.cjs') as {
+const { darwinBinaryProblems, checkEsbuildPair, fixCompositorLibraries } = createRequire(import.meta.url)('./after-pack-check.cjs') as {
   darwinBinaryProblems: (modes: Map<string, number>) => string[];
   checkEsbuildPair: (context: PackContext) => void;
+  fixCompositorLibraries: (context: PackContext, fix: (dir: string) => number) => void;
 };
 
 const COMPOSITOR = 'node_modules/@remotion/compositor-darwin-arm64';
@@ -100,5 +101,29 @@ describe('checkEsbuildPair', () => {
 
   it('darwin: a missing binary package fails', () => {
     expect(() => checkEsbuildPair(packageWith('darwin', { esbuild: '0.28.1' }))).toThrow('@esbuild/darwin-arm64 missing');
+  });
+});
+
+describe('fixCompositorLibraries', () => {
+  afterEach(() => vi.restoreAllMocks());
+  const packed = (platform: string): PackContext => ({
+    electronPlatformName: platform, arch: 3, appOutDir: 'dist', packager: { appInfo: { productFilename: 'App' } },
+  });
+
+  it('darwin: fixes the compositor folder inside the app', () => {
+    vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    const fix = vi.fn(() => 9);
+    fixCompositorLibraries(packed('darwin'), fix);
+    expect(fix).toHaveBeenCalledWith(path.join('dist', 'App.app', 'Contents', 'Resources', 'app.asar.unpacked', COMPOSITOR));
+  });
+
+  it('win32: does nothing', () => {
+    const fix = vi.fn(() => 0);
+    fixCompositorLibraries(packed('win32'), fix);
+    expect(fix).not.toHaveBeenCalled();
+  });
+
+  it('darwin: a failed fix fails the build', () => {
+    expect(() => fixCompositorLibraries(packed('darwin'), () => { throw new Error('no library'); })).toThrow('no library');
   });
 });

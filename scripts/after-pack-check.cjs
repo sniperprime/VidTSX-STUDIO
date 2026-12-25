@@ -10,6 +10,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { fixDylibPaths } = require('./mac/fix-dylib-paths.cjs');
 
 function resourcesDir(context) {
   if (context.electronPlatformName === 'darwin') {
@@ -43,6 +44,7 @@ module.exports = async function afterPackCheck(context) {
   await checkEmbeddingRuntime(context);
   checkEsbuildPair(context);
   checkDarwinBinaries(context);
+  fixCompositorLibraries(context);
 };
 
 function filesUnder(dir, base = dir) {
@@ -140,5 +142,13 @@ function checkDarwinBinaries(context) {
   console.log('after-pack-check: ok, darwin-arm64 binaries unpacked and executable');
 }
 
+// Changes the package, unlike the checks above: it must run before the app is signed.
+function fixCompositorLibraries(context, fix = fixDylibPaths) {
+  if (context.electronPlatformName !== 'darwin') return;
+  const changed = fix(path.join(resourcesDir(context), 'app.asar.unpacked', COMPOSITOR));
+  console.log(`after-pack-check: ok, ${changed} compositor file(s) now find their libraries by @loader_path`);
+}
+
+module.exports.fixCompositorLibraries = fixCompositorLibraries;
 module.exports.darwinBinaryProblems = darwinBinaryProblems;
 module.exports.checkEsbuildPair = checkEsbuildPair;
