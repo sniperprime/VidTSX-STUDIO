@@ -5,6 +5,7 @@
 
 import path from 'path';
 import type { Configuration } from 'webpack';
+import { webpackResolveRoots } from '../platform/webpack-roots';
 import { BundleConfinePlugin, type BundleConfine } from './bundle-confine';
 
 export interface OverrideInput {
@@ -12,11 +13,15 @@ export interface OverrideInput {
   appPath: string;
   /** Set for door source: the bundle may read only these files and packages. */
   confine?: BundleConfine;
+  /** The platform the bundle is built on; process.platform when not given. */
+  platform?: NodeJS.Platform;
 }
 
 export function makeWebpackOverride(input: OverrideInput): (config: Configuration) => Configuration {
   return (config) => {
     config.resolve = config.resolve || {};
+    const roots = webpackResolveRoots(input.platform);
+    if (roots) config.resolve.roots = roots;
     const appModules = path.join(input.appPath, 'node_modules');
     const modules = config.resolve.modules || ['node_modules'];
     config.resolve.modules = input.confine ? [appModules, ...modules] : [...modules, appModules];
