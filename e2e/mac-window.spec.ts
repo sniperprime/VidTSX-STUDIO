@@ -64,6 +64,7 @@ test('a full-window overlay turns the drag area under it off', async () => {
   await expect(overlay).toBeVisible();
   expect(await region(page, '.fixed.inset-0')).toBe('no-drag');
   await page.keyboard.press('Escape');
+  await expect(overlay).toBeHidden();
 });
 
 test('full screen drops the title bar, and leaving brings it back', async () => {
@@ -81,4 +82,65 @@ test('full screen drops the title bar, and leaving brings it back', async () => 
     await setFullScreen(app, false);
   }
   await expect(bar).toBeVisible();
+});
+
+test('the app menu is the Mac one, and its Settings item opens Settings', async () => {
+  const menu = await app.evaluate(({ Menu }) =>
+    Menu.getApplicationMenu()!.items.map((top) => ({
+      label: top.label,
+      items: top.submenu!.items.map((item) => ({ label: item.label, role: item.role, accelerator: item.accelerator })),
+    })),
+  );
+  expect(menu.map((top) => top.label)).toEqual(['VidTSX Studio', 'File', 'Edit', 'View', 'Window', 'Help']);
+  expect(menu[2].items.map((item) => item.role?.toLowerCase())).toEqual(
+    expect.arrayContaining(['undo', 'redo', 'cut', 'copy', 'paste', 'selectall']),
+  );
+  expect(menu[0].items.find((item) => item.label === 'Settings…')?.accelerator).toBe('Command+,');
+
+  // A test's key press does not reach the macOS menu, so the item is run itself.
+  await app.evaluate(({ Menu }) => {
+    Menu.getApplicationMenu()!.items[0].submenu!.items.find((item) => item.label === 'Settings…')!.click();
+  });
+  const heading = page.getByRole('heading', { name: 'Settings', exact: true });
+  await expect(heading).toBeVisible();
+  await page.getByRole('button', { name: 'Close' }).filter({ visible: true }).first().click();
+  await expect(heading).toBeHidden();
+});
+
+// A guard only: the test tool issues the edit commands itself, so this passes
+// without the menu too. It catches a screen that swallows these keys.
+test('the edit shortcuts work in a text field', async () => {
+  const saved = await app.evaluate(({ clipboard }) => ({
+    text: clipboard.readText(),
+    html: clipboard.readHTML(),
+    rtf: clipboard.readRTF(),
+    png: clipboard.readImage().isEmpty() ? '' : clipboard.readImage().toDataURL(),
+  }));
+  try {
+    await page.getByRole('button', { name: 'Motion' }).filter({ visible: true }).first().click();
+    const field = page.locator('textarea').filter({ visible: true }).first();
+    await field.fill('');
+    await field.pressSequentially('salin');
+    await page.keyboard.press('Meta+a');
+    await page.keyboard.press('Meta+c');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Meta+v');
+    await expect(field).toHaveValue('salinsalin');
+    await page.keyboard.press('Meta+a');
+    await page.keyboard.press('Meta+x');
+    await expect(field).toHaveValue('');
+    await page.keyboard.press('Meta+z');
+    await expect(field).toHaveValue('salinsalin');
+    await field.fill('');
+  } finally {
+    // Give the person at this Mac their clipboard back.
+    await app.evaluate(({ clipboard, nativeImage }, kept) => {
+      clipboard.write({
+        text: kept.text,
+        ...(kept.html ? { html: kept.html } : {}),
+        ...(kept.rtf ? { rtf: kept.rtf } : {}),
+        ...(kept.png ? { image: nativeImage.createFromDataURL(kept.png) } : {}),
+      });
+    }, saved);
+  }
 });
