@@ -3,6 +3,15 @@
 export interface AppGetInfoResponse {
   version: string;
   name: string;
+  /** The main process's `process.platform`. */
+  platform: string;
+  /** Whether the asking window is in full screen right now. */
+  fullScreen: boolean;
+}
+
+/** Pushed on macOS when the window enters or leaves full screen. */
+export interface AppFullScreenChangedEvent {
+  fullScreen: boolean;
 }
 
 export interface AppOpenExternalRequest {

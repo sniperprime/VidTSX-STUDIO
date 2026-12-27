@@ -2,6 +2,7 @@ import { app, BrowserWindow } from 'electron';
 import path from 'path';
 import { registerAllIPC } from './ipc/register';
 import { installQuitFlushGuard } from './ipc/flush-guard';
+import { installFullScreenEvents } from './platform/fullscreen-events';
 import { ensureProjectsDir } from './utils/paths';
 import { initLLMEngine } from './services/llm-init';
 import { initImageEngine } from './services/image-init';
@@ -166,6 +167,7 @@ export function createMainWindow(): BrowserWindow {
   installCloseToTray(win);
   installQuitQuestion(win);
   installQuitFlushGuard(win, () => closeDecision() === 'hide' || closeHeldByQuitQuestion());
+  installFullScreenEvents(win);
 
   if (process.env.ELECTRON_RENDERER_URL) {
     win.loadURL(process.env.ELECTRON_RENDERER_URL);

@@ -4,6 +4,7 @@ export const IPC = {
   APP_OPEN_EXTERNAL: 'app:open-external',
   APP_GET_IS_DEV: 'app:get-is-dev',
   APP_PENDING_PACKAGE_KIND: 'app:package:pending-kind',
+  APP_FULLSCREEN_CHANGED: 'app:fullscreen-changed',
 
   // Auto-update operations
   UPDATER_GET_STATE: 'updater:get-state',
