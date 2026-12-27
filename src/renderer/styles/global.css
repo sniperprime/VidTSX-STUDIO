@@ -211,3 +211,10 @@
 body {
   scrollbar-gutter: stable;
 }
+
+/* A drag area takes clicks whatever is drawn above it. A full-window overlay
+   (dialog, lightbox, menu backdrop) takes its area back from the title bar, so
+   its buttons near the top stay clickable. No effect without a drag area. */
+.fixed.inset-0 {
+  -webkit-app-region: no-drag;
+}

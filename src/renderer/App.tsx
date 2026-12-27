@@ -1,6 +1,8 @@
 import { useState, useEffect } from "react";
 import { Sidebar } from "./components/Sidebar";
 import { StatusBar } from "./components/StatusBar";
+import { TitleBar } from "./components/TitleBar";
+import { useWindowChrome } from "./hooks/useWindowChrome";
 import { CaptureChip } from "./components/CaptureChip";
 import { CrashReportingPrompt } from "./components/CrashReportingPrompt";
 import { UpdateInstallConfirm } from "./components/UpdateInstallConfirm";
@@ -57,6 +59,7 @@ function AppContent({ activeScreen, setActiveScreen }: {
   setActiveScreen: (screen: string) => void;
 }) {
   const { activeCount } = useRenderQueue();
+  const { showTitleBar } = useWindowChrome();
   const [visitedScreens, setVisitedScreens] = useState<Set<string>>(new Set([DEFAULT_SCREEN]));
 
   // Listen for cross-screen navigation events
@@ -147,6 +150,7 @@ function AppContent({ activeScreen, setActiveScreen }: {
 
   return (
     <div className="flex flex-col h-screen w-screen bg-app-base">
+      {showTitleBar && <TitleBar />}
       <div className="flex flex-1 min-h-0">
         <Sidebar
           activeScreen={activeScreen}
