@@ -33,6 +33,11 @@ export const appShellApi = {
     ipcRenderer.invoke(IPC.APP_GET_IS_DEV),
   appPendingPackageKind: (): Promise<AppPendingPackageKindResponse> =>
     ipcRenderer.invoke(IPC.APP_PENDING_PACKAGE_KIND),
+  onAppOpenSettings: (callback: () => void): (() => void) => {
+    const listener = () => callback();
+    ipcRenderer.on(IPC.APP_OPEN_SETTINGS, listener);
+    return () => ipcRenderer.removeListener(IPC.APP_OPEN_SETTINGS, listener);
+  },
   onAppFullScreenChanged: (callback: (event: AppFullScreenChangedEvent) => void): (() => void) => {
     const listener = (_e: IpcRendererEvent, data: AppFullScreenChangedEvent) => callback(data);
     ipcRenderer.on(IPC.APP_FULLSCREEN_CHANGED, listener);

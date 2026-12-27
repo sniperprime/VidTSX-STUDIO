@@ -3,11 +3,15 @@ import path from 'path';
 import { logEngine } from '../../logging/log-engine';
 import type { LogConfig } from '../../logging/log-types';
 
+export function getLogDir(): string {
+  return path.join(app.getPath('userData'), 'logs');
+}
+
 /**
  * Called after app.whenReady() — sets up file logging + log engine.
  */
 export async function initLogging(): Promise<void> {
-  const logDir = path.join(app.getPath('userData'), 'logs');
+  const logDir = getLogDir();
   const isDev = !app.isPackaged;
   const appVersion = app.getVersion();
 

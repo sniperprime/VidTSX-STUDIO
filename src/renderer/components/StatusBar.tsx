@@ -98,6 +98,9 @@ export function StatusBar() {
     loadAppInfo();
   }, []);
 
+  // The macOS menu's Settings item (Cmd+,).
+  useEffect(() => window.api.onAppOpenSettings(() => setSettingsOpen(true)), []);
+
   const appRamMB = current ? Math.round(current.appRamBytes / 1024 / 1024) : 0;
   const ramPercent = current && current.ramTotalBytes > 0
     ? Math.round((current.ramUsedBytes / current.ramTotalBytes) * 100)

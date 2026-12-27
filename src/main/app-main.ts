@@ -3,6 +3,7 @@ import path from 'path';
 import { registerAllIPC } from './ipc/register';
 import { installQuitFlushGuard } from './ipc/flush-guard';
 import { installFullScreenEvents } from './platform/fullscreen-events';
+import { installAppMenu } from './services/app-menu-install';
 import { ensureProjectsDir } from './utils/paths';
 import { initLLMEngine } from './services/llm-init';
 import { initImageEngine } from './services/image-init';
@@ -325,6 +326,8 @@ export async function startApp(splashHandle: SplashHandle | null, boot: BootMark
   // start stays in the tray, and make the tray icon, before the window exists.
   prepareStart();
   await initBackground({ getWindow: getMainWindow, createWindow: createMainWindow });
+  // After initBackground: the menu's Settings item opens the window through it.
+  installAppMenu();
   createMainWindow();
 
   app.setAboutPanelOptions({

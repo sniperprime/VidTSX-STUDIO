@@ -178,6 +178,7 @@ export interface ElectronAPI {
 
   // App shell
   appGetInfo: () => Promise<import('../../shared/ipc/types').AppGetInfoResponse>;
+  onAppOpenSettings: (callback: () => void) => () => void;
   onAppFullScreenChanged: (callback: (event: import('../../shared/ipc/types').AppFullScreenChangedEvent) => void) => () => void;
   appPendingPackageKind: () => Promise<import('../../shared/ipc/types').AppPendingPackageKindResponse>;
   appOpenExternal: (data: import('../../shared/ipc/types').AppOpenExternalRequest) => Promise<import('../../shared/ipc/types').AppOpenExternalResponse>;
