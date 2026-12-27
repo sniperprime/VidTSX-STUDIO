@@ -7,6 +7,7 @@ import { MessageBubble } from './MessageBubble';
 import { DebugPanel } from './DebugPanel';
 import { THINKING_LEVELS, AGENT_TOOLS } from './constants';
 import { formatDuration, formatFileSize, getLoadingLabel } from './utils/format';
+import { keyHint } from '@shared/platform-words';
 
 interface AIChatScreenProps {
   onBack: () => void;
@@ -359,7 +360,7 @@ export function AIChatScreen({ onBack }: AIChatScreenProps) {
               <textarea
                 className="flex-1 bg-app-deep text-text-primary rounded-[8px] px-3 py-2 text-[12px] resize-none focus:outline-none"
                 style={{ border: '0.5px solid var(--color-border-input)', minHeight: 38, maxHeight: 120, fontFamily: 'inherit' }}
-                placeholder={chat.pendingImages.length > 0 ? 'Describe what to do with the image(s)...' : 'Type a message... (Ctrl+Enter to send)'}
+                placeholder={chat.pendingImages.length > 0 ? 'Describe what to do with the image(s)...' : `Type a message... (${keyHint('Ctrl+Enter')} to send)`}
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={handleKeyDown}

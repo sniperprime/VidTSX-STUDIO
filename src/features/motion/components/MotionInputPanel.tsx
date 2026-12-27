@@ -17,6 +17,7 @@ import { MotionSegmented } from './MotionSegmented';
 import { MotionDurationField } from './MotionDurationField';
 import { MotionCheckField } from './MotionCheckField';
 import { MotionCraftFields, type MotionCraftFieldsProps } from './MotionCraftFields';
+import { keyHint } from '@shared/platform-words';
 
 const FPS_CHOICES = FPS_OPTIONS.map((n) => ({ value: n, label: String(n) }));
 const RATIO_CHOICES = ASPECT_RATIO_OPTIONS.map((o) => ({ value: o.value, label: o.label }));
@@ -226,7 +227,7 @@ export function MotionInputPanel({
             >
               Build
             </Button>
-            <div className="font-mono text-[9px] text-text-dim mt-1 text-center">Ctrl+Enter</div>
+            <div className="font-mono text-[9px] text-text-dim mt-1 text-center">{keyHint('Ctrl+Enter')}</div>
           </div>
         </>
       )}

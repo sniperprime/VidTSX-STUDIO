@@ -2,6 +2,7 @@ import { useState, useCallback, useMemo } from 'react';
 import { Button, ErrorBanner, ProgressBar } from '@shared/components';
 import { NativeSelect } from '@renderer/components/NativeSelect';
 import { useImageAITester } from '../hooks/useImageAITester';
+import { keyHint } from '@shared/platform-words';
 
 // ─── Icons ────────────────────────────────────────────────────────────
 
@@ -168,7 +169,7 @@ export function ImageAITesterScreen({ onBack }: { onBack: () => void }) {
                   onChange={(e) => setPrompt(e.target.value)}
                   placeholder="Describe the image to generate..."
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter' && e.ctrlKey) {
+                    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
                       e.preventDefault();
                       handleGenerate();
                     }
@@ -351,7 +352,7 @@ export function ImageAITesterScreen({ onBack }: { onBack: () => void }) {
                     Generate
                   </Button>
                 )}
-                <span className="text-[10px] text-text-dim">Ctrl+Enter</span>
+                <span className="text-[10px] text-text-dim">{keyHint('Ctrl+Enter')}</span>
               </div>
 
               {/* Progress */}

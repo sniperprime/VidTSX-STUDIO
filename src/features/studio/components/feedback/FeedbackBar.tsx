@@ -6,6 +6,7 @@ import { MessageSquarePlus, Pencil, Undo2 } from 'lucide-react';
 import { FEEDBACK_TOOLS } from '@shared/types/studio-feedback';
 import type { FeedbackSession } from '../../hooks/useFeedbackSession';
 import { FEEDBACK_COLORS, FEEDBACK_SIZES } from '../../services/feedback-strokes';
+import { keyHint } from '@shared/platform-words';
 
 const TOOL_LABELS = { brush: 'Brush (B)', arrow: 'Arrow (A)', circle: 'Circle (C)', box: 'Box (R)' } as const;
 const TOOL_NAMES = { brush: 'Brush', arrow: 'Arrow', circle: 'Circle', box: 'Box' } as const;
@@ -80,7 +81,7 @@ export function FeedbackBar({ feedback }: { feedback: FeedbackSession }) {
             </button>
           ))}
           <span className="w-px h-[16px] bg-[var(--color-border)]" aria-hidden />
-          <button type="button" className={`${button} ${idle}`} title="Take back the last mark (Ctrl+Z)" aria-label="Undo last mark" disabled={draw.strokes.length === 0} onClick={feedback.undoStroke}>
+          <button type="button" className={`${button} ${idle}`} title={`Take back the last mark (${keyHint('Ctrl+Z')})`} aria-label="Undo last mark" disabled={draw.strokes.length === 0} onClick={feedback.undoStroke}>
             <Undo2 size={13} strokeWidth={1.5} aria-hidden />
           </button>
           <button type="button" className={`${button} ${idle}`} disabled={draw.strokes.length === 0} onClick={feedback.clearStrokes}>

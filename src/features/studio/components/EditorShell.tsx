@@ -110,6 +110,7 @@ import { useGpuProxyOffer } from '../hooks/useGpuProxyOffer';
 import { GpuProxyOfferCard } from './GpuProxyOfferCard';
 import { OUTSIDE_CHANGE_UNREADABLE, outsideChangeReloadMessage } from '../services/outside-change-toast';
 import { LOOK } from './prism-look';
+import { keyHint } from '@shared/platform-words';
 
 interface Props {
   projectId: string;
@@ -1226,7 +1227,7 @@ export function EditorShell({ projectId, onBack }: Props) {
         tl.dispatch({ type: 'proposal-apply', proposalId: open.id, rippleAllTracks });
         const noun = open.kind === 'cut-plan' ? 'cut' : open.kind === 'shot-plan' ? 'shot' : 'clip';
         const summary = `Applied ${accepted} ${noun}${accepted === 1 ? '' : 's'} of ${open.items.length} from chat`;
-        showToast(`${summary} — Ctrl+Z undoes the whole apply`, 'success');
+        showToast(`${summary} — ${keyHint('Ctrl+Z')} undoes the whole apply`, 'success');
         return { success: true, message: summary, sourceKeeps };
       }
       if (action.type === 'export') {
@@ -1252,7 +1253,7 @@ export function EditorShell({ projectId, onBack }: Props) {
         const summary = action.enabled
           ? `Captions on (${action.templateId})`
           : 'Captions off (style kept)';
-        showToast(`${summary} — Ctrl+Z undoes it`, 'success');
+        showToast(`${summary} — ${keyHint('Ctrl+Z')} undoes it`, 'success');
         return { success: true, message: summary };
       }
       return { success: false, error: 'Unknown action.' };
@@ -1642,7 +1643,7 @@ export function EditorShell({ projectId, onBack }: Props) {
                         previewResult,
                         onTogglePreviewResult: () => setPreviewResult((v) => !v),
                         onApplied: (summary) =>
-                          showToast(`${summary} — Ctrl+Z undoes the whole apply`, 'success'),
+                          showToast(`${summary} — ${keyHint('Ctrl+Z')} undoes the whole apply`, 'success'),
                       }
                     : null
                 }
@@ -1658,7 +1659,7 @@ export function EditorShell({ projectId, onBack }: Props) {
                         previewResult,
                         onTogglePreviewResult: () => setPreviewResult((v) => !v),
                         onApplied: (summary) =>
-                          showToast(`${summary} — Ctrl+Z undoes the whole apply`, 'success'),
+                          showToast(`${summary} — ${keyHint('Ctrl+Z')} undoes the whole apply`, 'success'),
                       }
                     : null
                 }
@@ -1675,7 +1676,7 @@ export function EditorShell({ projectId, onBack }: Props) {
                         previewResult,
                         onTogglePreviewResult: () => setPreviewResult((v) => !v),
                         onApplied: (summary) =>
-                          showToast(`${summary} — Ctrl+Z undoes the whole apply`, 'success'),
+                          showToast(`${summary} — ${keyHint('Ctrl+Z')} undoes the whole apply`, 'success'),
                       }
                     : null
                 }
@@ -1695,7 +1696,7 @@ export function EditorShell({ projectId, onBack }: Props) {
                   proposals: tl.proposals,
                   onApply: (proposal) => {
                     tl.dispatch({ type: 'proposal-apply', proposalId: proposal.id, rippleAllTracks });
-                    showToast('Applied — Ctrl+Z undoes the whole apply', 'success');
+                    showToast(`Applied — ${keyHint('Ctrl+Z')} undoes the whole apply`, 'success');
                   },
                   onReject: (proposal) => tl.dispatch({ type: 'proposal-reject', proposalId: proposal.id }),
                   onDetails: () => setRightTab('inspector'),

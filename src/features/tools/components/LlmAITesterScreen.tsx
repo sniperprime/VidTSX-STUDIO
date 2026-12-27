@@ -2,6 +2,7 @@ import { useState, useCallback } from 'react';
 import { Button } from '@shared/components';
 import { NativeSelect } from '@renderer/components/NativeSelect';
 import { useLlmAITester } from '../hooks/useLlmAITester';
+import { keyHint } from '@shared/platform-words';
 
 // ─── Icons ────────────────────────────────────────────────────────────
 
@@ -84,7 +85,7 @@ function CompletionTab({
             onChange={(e) => setPrompt(e.target.value)}
             placeholder="Enter a prompt..."
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && e.ctrlKey) {
+              if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
                 e.preventDefault();
                 handleGenerate();
               }
@@ -140,7 +141,7 @@ function CompletionTab({
               {hook.modelLoading ? 'Loading model...' : 'Generate'}
             </Button>
           )}
-          <span className="text-[10px] text-text-dim">Ctrl+Enter</span>
+          <span className="text-[10px] text-text-dim">{keyHint('Ctrl+Enter')}</span>
         </div>
 
         {/* Error */}

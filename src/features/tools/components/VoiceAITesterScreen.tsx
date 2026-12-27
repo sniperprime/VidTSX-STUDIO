@@ -2,6 +2,7 @@ import { useState, useRef, useCallback, useMemo } from 'react';
 import { Button, ProgressBar } from '@shared/components';
 import { NativeSelect } from '@renderer/components/NativeSelect';
 import { useVoiceAITester } from '../hooks/useVoiceAITester';
+import { keyHint } from '@shared/platform-words';
 
 // ─── Icons ────────────────────────────────────────────────────────────
 
@@ -190,7 +191,7 @@ function TtsTab({
           onChange={(e) => setText(e.target.value)}
           placeholder="Enter text to generate speech..."
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && e.ctrlKey) {
+            if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
               e.preventDefault();
               handleGenerate();
             }
@@ -207,7 +208,7 @@ function TtsTab({
         >
           {tts.generating ? 'Generating...' : 'Generate Speech'}
         </Button>
-        <span className="text-[10px] text-text-dim">Ctrl+Enter</span>
+        <span className="text-[10px] text-text-dim">{keyHint('Ctrl+Enter')}</span>
       </div>
 
       {/* Error */}

@@ -12,6 +12,7 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import { formatClock } from '../../services/timeline-view';
+import { keyHint } from '@shared/platform-words';
 
 interface Props {
   /** Playhead feed — see usePlayback: the clock re-renders itself, not the panel. */
@@ -76,10 +77,10 @@ export function TimelineToolbar({
 
       <Divider />
 
-      <ToolButton label="Undo (Ctrl+Z)" onClick={onUndo} disabled={!canUndo}>
+      <ToolButton label={`Undo (${keyHint('Ctrl+Z')})`} onClick={onUndo} disabled={!canUndo}>
         <Undo2 size={13} strokeWidth={1.5} />
       </ToolButton>
-      <ToolButton label="Redo (Ctrl+Shift+Z)" onClick={onRedo} disabled={!canRedo}>
+      <ToolButton label={`Redo (${keyHint('Ctrl+Shift+Z')})`} onClick={onRedo} disabled={!canRedo}>
         <Redo2 size={13} strokeWidth={1.5} />
       </ToolButton>
 
@@ -128,10 +129,10 @@ export function TimelineToolbar({
       <ToolButton label="Snap to edges and playhead" onClick={onToggleSnap} active={snapEnabled}>
         <Magnet size={13} strokeWidth={1.5} />
       </ToolButton>
-      <ToolButton label="Zoom out (Ctrl+scroll)" onClick={onZoomOut} disabled={!canZoomOut}>
+      <ToolButton label={`Zoom out (${keyHint('Ctrl+scroll')})`} onClick={onZoomOut} disabled={!canZoomOut}>
         <ZoomOut size={13} strokeWidth={1.5} />
       </ToolButton>
-      <ToolButton label="Zoom in (Ctrl+scroll)" onClick={onZoomIn} disabled={!canZoomIn}>
+      <ToolButton label={`Zoom in (${keyHint('Ctrl+scroll')})`} onClick={onZoomIn} disabled={!canZoomIn}>
         <ZoomIn size={13} strokeWidth={1.5} />
       </ToolButton>
       <ToolButton label="Zoom to fit the whole timeline (Shift+Z)" onClick={onZoomToFit}>

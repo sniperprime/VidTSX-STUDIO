@@ -4,6 +4,7 @@
 
 import { getDefaultImageModelPriceUsd } from '@shared/presets/provider-model-defaults';
 import { formatUsd } from '@shared/presets/video-model-prices';
+import { keyHint } from '@shared/platform-words';
 
 /** Subscription CLIs: billed to the user's own plan, never per image. */
 const PLAN_PROVIDERS = new Set(['gemini-cli', 'codex-cli']);
@@ -13,10 +14,10 @@ export function imageCostHint(
   modelId: string,
   numImages: number,
 ): string {
-  if (providerId === 'local') return 'Ctrl+Enter · free, runs on this computer';
-  if (providerId && PLAN_PROVIDERS.has(providerId)) return 'Ctrl+Enter · on your plan';
+  if (providerId === 'local') return `${keyHint('Ctrl+Enter')} · free, runs on this computer`;
+  if (providerId && PLAN_PROVIDERS.has(providerId)) return `${keyHint('Ctrl+Enter')} · on your plan`;
   const each = providerId && modelId ? getDefaultImageModelPriceUsd(providerId, modelId) : 0;
-  if (each <= 0) return 'Ctrl+Enter to generate';
+  if (each <= 0) return `${keyHint('Ctrl+Enter')} to generate`;
   const count = Math.max(1, numImages);
-  return `Ctrl+Enter · ~$${formatUsd(each * count)} estimated`;
+  return `${keyHint('Ctrl+Enter')} · ~$${formatUsd(each * count)} estimated`;
 }

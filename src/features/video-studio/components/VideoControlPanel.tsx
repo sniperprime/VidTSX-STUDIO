@@ -15,6 +15,7 @@ import {
 } from '@shared/video/model-constraints';
 import type { VideoGenerationSettings, VideoPanelMode } from '../types';
 import { LOOK } from './prism-look';
+import { keyHint } from '@shared/platform-words';
 
 const MODE_LABELS: Record<VideoPanelMode, string> = {
   generate: 'Generate',
@@ -320,8 +321,8 @@ export function VideoControlPanel({
         </Button>
         <div className={`text-[9px] mt-1.5 ${LOOK.footHint}`}>
           {cost !== null
-            ? `Ctrl+Enter · ~$${cost.toFixed(2)} estimated${costApprox ? ' at list rate' : ''}`
-            : 'Ctrl+Enter to generate'}
+            ? `${keyHint('Ctrl+Enter')} · ~$${cost.toFixed(2)} estimated${costApprox ? ' at list rate' : ''}`
+            : `${keyHint('Ctrl+Enter')} to generate`}
         </div>
       </div>
     </div>

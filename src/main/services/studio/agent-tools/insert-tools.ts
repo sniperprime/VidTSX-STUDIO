@@ -23,6 +23,7 @@ import {
   type StudioTool,
   type StudioToolContext,
 } from './types';
+import { keyHint } from '../../../../shared/platform-words';
 
 const atSchema = z.union([
   z.number().describe('Timeline seconds'),
@@ -161,7 +162,7 @@ export function buildInsertTools(ctx: StudioToolContext): StudioTool[] {
           return text(`The insert was proposed but could not be applied: ${result.error ?? 'unknown error'}. It stays in the review card.`, true);
         }
         noteAppliedKeeps(state, result.sourceKeeps);
-        return text(`${result.message ?? 'Applied.'} (One undo step — Ctrl+Z reverts it.)`);
+        return text(keyHint(`${result.message ?? 'Applied.'} (One undo step — Ctrl+Z reverts it.)`, process.platform));
       } catch (err) {
         return text(`Insert failed: ${errorText(err)}`, true);
       }

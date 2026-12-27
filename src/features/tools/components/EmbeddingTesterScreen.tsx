@@ -2,6 +2,7 @@ import { useState, useCallback } from 'react';
 import { Button } from '@shared/components';
 import { NativeSelect } from '@renderer/components/NativeSelect';
 import { useEmbeddingTester, type EmbedResultEntry } from '../hooks/useEmbeddingTester';
+import { keyHint } from '@shared/platform-words';
 
 // ─── Icons ────────────────────────────────────────────────────────────
 
@@ -254,7 +255,7 @@ export function EmbeddingTesterScreen({ onBack }: { onBack: () => void }) {
                         onChange={(e) => handleTextChange(i, e.target.value)}
                         placeholder={`Text #${i + 1}...`}
                         onKeyDown={(e) => {
-                          if (e.key === 'Enter' && e.ctrlKey) {
+                          if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
                             e.preventDefault();
                             handleEmbed();
                           }
@@ -283,7 +284,7 @@ export function EmbeddingTesterScreen({ onBack }: { onBack: () => void }) {
                 >
                   {hook.modelLoading ? 'Loading model...' : hook.embedding ? 'Embedding...' : 'Embed'}
                 </Button>
-                <span className="text-[10px] text-text-dim">Ctrl+Enter</span>
+                <span className="text-[10px] text-text-dim">{keyHint('Ctrl+Enter')}</span>
                 {hook.results.length > 0 && (
                   <Button variant="secondary" onClick={hook.clearResults}>
                     Clear

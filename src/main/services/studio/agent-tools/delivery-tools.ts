@@ -13,6 +13,7 @@ import { agentActions } from '../agent-actions';
 import { listCaptionTemplates } from '../caption-packs';
 import { loadProject } from '../project-store';
 import { emitTool, errorText, noteAppliedKeeps, text, type StudioTool, type StudioToolContext } from './types';
+import { keyHint } from '../../../../shared/platform-words';
 
 const POSITIONS = ['bottom', 'center', 'top'] as const;
 
@@ -67,7 +68,7 @@ export function buildDeliveryTools(ctx: StudioToolContext): StudioTool[] {
 
   const acceptProposal = tool(
     'accept_proposal',
-    'Apply the open review-panel proposal (cuts, shots or an insert) with its accepted items — ONLY when the user\'s latest message explicitly says to apply it ("apply it", "go ahead", "yes, place them"). Never call it on your own judgment; the card still shows what was applied, and Ctrl+Z undoes it.',
+    keyHint('Apply the open review-panel proposal (cuts, shots or an insert) with its accepted items — ONLY when the user\'s latest message explicitly says to apply it ("apply it", "go ahead", "yes, place them"). Never call it on your own judgment; the card still shows what was applied, and Ctrl+Z undoes it.', process.platform),
     {
       proposalId: z.string().describe('The open proposal\'s id (from the prompt, or the tool that created it this turn)'),
     },
@@ -93,7 +94,7 @@ export function buildDeliveryTools(ctx: StudioToolContext): StudioTool[] {
       if (state.proposalId === args.proposalId) state.proposalId = null;
       // B7 step 4b: a later run_auto_cut this turn plans over the timeline as it is now.
       noteAppliedKeeps(state, result.sourceKeeps);
-      return text(`${result.message ?? 'Applied.'} (One undo step — Ctrl+Z reverts it.)`);
+      return text(keyHint(`${result.message ?? 'Applied.'} (One undo step — Ctrl+Z reverts it.)`, process.platform));
     },
   );
 
