@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import { Button } from '@shared/components';
+import { useId, useState } from 'react';
+import { Button, CapabilityNote } from '@shared/components';
+import { useCapability } from '@shared/hooks/useCapabilities';
 import type { AiRuntimeStatus, AiRuntimeVariant } from '../../../shared/ipc/types';
 import { useAiRuntime } from '../hooks/useAiRuntime';
 import { DownloadCell } from './DownloadCell';
@@ -58,6 +59,10 @@ export function AiRuntimeRow() {
   const { status, download, error, loading, install, repair, remove, pause, resume, cancel } = useAiRuntime();
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [modelBytes, setModelBytes] = useState<number | null>(null);
+  const gate = useCapability('aiRuntime');
+  const reasonId = useId();
+  const blocked = !gate.available;
+  const describedBy = blocked && gate.reason ? reasonId : undefined;
 
   if (loading || !status) {
     return (
@@ -122,13 +127,14 @@ export function AiRuntimeRow() {
                   variant="primary"
                   size="sm"
                   onClick={() => (status.state === 'broken' ? repair() : install(status.recommendedVariant))}
-                  disabled={recIssue !== null}
-                  title={recIssue?.message ?? status.recommendationReason}
+                  disabled={blocked || recIssue !== null}
+                  aria-describedby={describedBy}
+                  title={blocked ? undefined : (recIssue?.message ?? status.recommendationReason)}
                 >
                   {status.state === 'broken' ? 'Repair' : status.state === 'update-available' ? 'Update' : 'Install'}
                   {` ${VARIANT_LABEL[rec.variant]} runtime · ${rec.sizeLabel}`}
                 </Button>
-                {status.state !== 'broken' && (
+                {status.state !== 'broken' && !blocked && (
                   <button
                     onClick={() => install(other.variant)}
                     disabled={other.issue !== null}
@@ -142,8 +148,9 @@ export function AiRuntimeRow() {
                   <Button variant="secondary" size="sm" onClick={onRemove}>Remove</Button>
                 )}
               </div>
-              {recIssue && <div className="text-[10px] text-accent-amber">{recIssue.message}</div>}
-              {!recIssue && status.state === 'missing' && (
+              {blocked && <CapabilityNote gate={gate} id={reasonId} />}
+              {!blocked && recIssue && <div className="text-[10px] text-accent-amber">{recIssue.message}</div>}
+              {!blocked && !recIssue && status.state === 'missing' && (
                 <div className="text-[10px] text-text-dim">{status.recommendationReason}</div>
               )}
             </div>
@@ -154,10 +161,11 @@ export function AiRuntimeRow() {
               <span className="text-[10px] text-text-dim">
                 {(status.installed!.bytesOnDisk / 1_000_000_000).toFixed(1)} GB on disk
               </span>
-              <Button variant="secondary" size="sm" onClick={repair} title="Download the runtime again">Repair</Button>
+              <Button variant="secondary" size="sm" onClick={repair} disabled={blocked} aria-describedby={describedBy} title="Download the runtime again">Repair</Button>
               <Button variant="secondary" size="sm" onClick={onRemove}>Remove</Button>
             </div>
           )}
+          {!busy && status.state === 'installed' && blocked && <CapabilityNote gate={gate} id={reasonId} className="mt-1" />}
 
           {/* Busy: engine progress, then the verify / warm-up phases */}
           {busy && download && !postDownload && (

@@ -1,9 +1,10 @@
-import { useState } from 'react';
-import { Button, ProgressBar, StatusBadge } from '@shared/components';
+import { useId, useState } from 'react';
+import { Button, CapabilityNote, ProgressBar, StatusBadge } from '@shared/components';
+import { useCapability } from '@shared/hooks/useCapabilities';
 import type { SystemRuntimeIpc } from '@shared/ipc/types';
 import type { EngineRowStatus } from '../../services/engine-row';
 import { formatBytes } from '../../services/format-bytes';
-import { runtimeRowView, type RuntimeInstallProgress } from '../../services/runtime-table';
+import { RUNTIME_CAPABILITY, runtimeRowView, type RuntimeInstallProgress } from '../../services/runtime-table';
 import { ROW_BUTTON } from '../row-button';
 
 /** Runtime · Status · On disk · actions — shared by the rows and the header captions. */
@@ -29,6 +30,9 @@ export function RuntimeRow({ runtime, progress, engine, onInstall, onRemove }: R
   const [confirming, setConfirming] = useState(false);
   const installing = progress !== undefined || runtime.installing;
   const view = runtimeRowView(runtime, installing, engine);
+  const gate = useCapability(RUNTIME_CAPABILITY[runtime.id]);
+  const reasonId = useId();
+  const blocked = !gate.available && !runtime.installed && !installing;
 
   return (
     <div className="px-3 py-2" style={{ borderBottom: '0.5px solid var(--color-border)' }} data-runtime-row={runtime.id}>
@@ -87,12 +91,19 @@ export function RuntimeRow({ runtime, progress, engine, onInstall, onRemove }: R
               </Button>
             )
           ) : (
-            <Button variant="primary" size="sm" onClick={onInstall}>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={onInstall}
+              disabled={blocked}
+              aria-describedby={blocked && gate.reason ? reasonId : undefined}
+            >
               {view.action ?? 'Install'}
             </Button>
           )}
         </div>
       </div>
+      {blocked && <CapabilityNote gate={gate} id={reasonId} className="mt-1 text-right" />}
     </div>
   );
 }

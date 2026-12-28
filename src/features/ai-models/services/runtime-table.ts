@@ -1,4 +1,4 @@
-import type { SystemRuntimeIpc } from '@shared/ipc/types';
+import type { CapabilityId, SystemRuntimeId, SystemRuntimeIpc } from '@shared/ipc/types';
 import {
   describeEngineInstall,
   stepEngineInstall,
@@ -31,6 +31,13 @@ export interface EngineTableStep {
   /** True when the bar ended (done, failed, cancelled): read the runtimes again. */
   refresh: boolean;
 }
+
+/** The capability each runtime row's install depends on. */
+export const RUNTIME_CAPABILITY: Record<SystemRuntimeId, CapabilityId> = {
+  'whisper-cpp': 'whisper',
+  'sd-cli': 'sdCli',
+  'ffmpeg-full': 'ffmpegFull',
+};
 
 export type RuntimeBadgeTone = 'accent' | 'success' | 'warn' | 'neutral';
 

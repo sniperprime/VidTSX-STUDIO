@@ -1,4 +1,5 @@
 import type { AiRuntimeStatus, AiRuntimeVariant } from '@shared/ipc/types';
+import { useCapability } from '@shared/hooks/useCapabilities';
 import { useAiRuntime } from '../../hooks/useAiRuntime';
 import { describeRuntimeInstall } from '../../services/download-labels';
 import { LocalRuntimeChip, type LocalRuntimeState } from './LocalRuntimeChip';
@@ -59,6 +60,7 @@ function actionFor(status: AiRuntimeStatus): string | undefined {
  */
 export function AiRuntimeChip() {
   const runtime = useAiRuntime();
+  const gate = useCapability('aiRuntime');
   const status = runtime.status;
   const state: LocalRuntimeState = runtime.loading || !status ? 'checking' : status.state;
   const recIssue = status?.state === 'missing' ? status.variants[status.recommendedVariant].issue : null;
@@ -68,6 +70,7 @@ export function AiRuntimeChip() {
   return (
     <LocalRuntimeChip
       id="ai-runtime"
+      gate={gate}
       name="AI runtime"
       description="Runs image to 3D and background removal on your computer. One download."
       state={state}

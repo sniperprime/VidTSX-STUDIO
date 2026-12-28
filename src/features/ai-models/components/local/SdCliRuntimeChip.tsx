@@ -1,3 +1,4 @@
+import { useCapability } from '@shared/hooks/useCapabilities';
 import { useSdCliRuntime } from '../../hooks/useSdCliRuntime';
 import { LocalRuntimeChip } from './LocalRuntimeChip';
 
@@ -9,11 +10,13 @@ import { LocalRuntimeChip } from './LocalRuntimeChip';
  */
 export function SdCliRuntimeChip() {
   const cli = useSdCliRuntime();
+  const gate = useCapability('sdCli');
   const { row } = cli;
   const choice = row.choice;
   return (
     <LocalRuntimeChip
       id="sd-cli"
+      gate={gate}
       name="sd-cli"
       description={row.description}
       state={row.state}

@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Check, Loader2, X } from 'lucide-react';
-import { Button, StatusBadge, TextInput } from '@shared/components';
+import { Button, CapabilityNote, StatusBadge, TextInput } from '@shared/components';
+import { useCapability } from '@shared/hooks/useCapabilities';
 import type { LlmProviderConfig } from '@shared/ipc/types';
 import { useClaudeSignIn } from '../../hooks/useClaudeSignIn';
 import { CapabilityBadge } from './CapabilityBadge';
@@ -23,6 +24,8 @@ interface LlmSubscriptionRowProps {
 export function LlmSubscriptionRow({ provider, testState, onUpdate, onTest }: LlmSubscriptionRowProps) {
   const [expanded, setExpanded] = useState(false);
   const claude = useClaudeSignIn();
+  const gate = useCapability('claudeSignIn');
+  const reasonId = useId();
   const result = testState && !testState.testing ? testState : undefined;
 
   return (
@@ -58,12 +61,14 @@ export function LlmSubscriptionRow({ provider, testState, onUpdate, onTest }: Ll
           <button
             type="button"
             onClick={() => void claude.signIn()}
-            disabled={claude.opening}
+            disabled={claude.opening || !gate.available}
+            aria-describedby={gate.reason ? reasonId : undefined}
             className="cursor-pointer text-accent-light underline-offset-2 hover:underline disabled:cursor-default disabled:opacity-60"
           >
             Sign in
           </button>
           : a window opens, finish in your browser, then Test connection.
+          <CapabilityNote gate={gate} id={reasonId} className="mt-1" />
           {claude.result && !claude.result.success && (
             <span className="mt-1 block text-accent-red">{claude.result.error}</span>
           )}

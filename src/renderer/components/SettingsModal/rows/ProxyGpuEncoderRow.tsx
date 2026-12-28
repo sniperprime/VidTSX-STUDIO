@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Button } from '@shared/components';
+import { useCallback, useEffect, useId, useState } from 'react';
+import { Button, CapabilityNote } from '@shared/components';
+import { useCapability } from '@shared/hooks/useCapabilities';
 import type { DownloadProgressEvent, StudioProxyEncoderStatusResponse } from '@shared/ipc/types';
 
 const DOWNLOAD_TYPE = 'ffmpeg-full';
@@ -23,6 +24,8 @@ export function ProxyGpuEncoderRow() {
   const [status, setStatus] = useState<StudioProxyEncoderStatusResponse | null>(null);
   const [percent, setPercent] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const gate = useCapability('ffmpegFull');
+  const reasonId = useId();
 
   const refresh = useCallback(async () => {
     try {
@@ -116,10 +119,11 @@ export function ProxyGpuEncoderRow() {
               until the app restarts or the setting is toggled. ({status.fallback.reason.slice(0, 120)})
             </div>
           )}
+          {!installed && <CapabilityNote gate={gate} id={reasonId} className="mt-1" />}
           {error && <div className="text-[10px] text-accent-red mt-1">{error}</div>}
         </div>
         {!installed ? (
-          <Button variant="secondary" onClick={() => void download()} disabled={downloading || !status} data-proxy-gpu-download>
+          <Button variant="secondary" onClick={() => void download()} disabled={downloading || !status || !gate.available} aria-describedby={gate.reason ? reasonId : undefined} data-proxy-gpu-download>
             {downloading ? `Downloading… ${percent !== null ? `${Math.round(percent)}%` : ''}` : `Download (~${status ? mb(status.downloadBytes) : '80 MB'})`}
           </Button>
         ) : (

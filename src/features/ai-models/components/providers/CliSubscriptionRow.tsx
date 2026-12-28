@@ -1,5 +1,6 @@
-import { useState, type ReactNode } from 'react';
-import { Button, StatusBadge } from '@shared/components';
+import { useId, useState, type ReactNode } from 'react';
+import { Button, CapabilityNote, StatusBadge } from '@shared/components';
+import type { FeatureGate } from '@shared/capabilities/capability-store';
 import type { ImageCliProviderStatus } from '@shared/ipc/types';
 import { CapabilityBadge } from './CapabilityBadge';
 import { ProviderGridRow } from './ProviderGridRow';
@@ -26,6 +27,8 @@ interface CliSubscriptionRowProps {
   loading: boolean;
   onRefresh: () => void;
   copy: CliSubscriptionCopy;
+  /** Whether this computer can run the CLI; when not, the reason replaces the setup help. */
+  gate: FeatureGate;
 }
 
 /**
@@ -34,8 +37,10 @@ interface CliSubscriptionRowProps {
  * explains, never automates a sign-in. Status is the probe; the setup steps
  * live behind "How to set up" so a ready row is one quiet line.
  */
-export function CliSubscriptionRow({ rowId, name, capabilities, status, loading, onRefresh, copy }: CliSubscriptionRowProps) {
+export function CliSubscriptionRow({ rowId, name, capabilities, status, loading, onRefresh, copy, gate }: CliSubscriptionRowProps) {
   const [showSteps, setShowSteps] = useState(false);
+  const reasonId = useId();
+  const describedBy = gate.reason ? reasonId : undefined;
   const installed = status?.installed ?? false;
   const authenticated = status?.authenticated ?? false;
   const ready = installed && authenticated;
@@ -51,7 +56,9 @@ export function CliSubscriptionRow({ rowId, name, capabilities, status, loading,
     <StatusBadge tone="neutral">Not installed</StatusBadge>
   );
 
-  const line = probing ? (
+  const line = !gate.available ? (
+    <CapabilityNote gate={gate} id={reasonId} className="!text-[11px]" />
+  ) : probing ? (
     'Looking for the command-line tool…'
   ) : ready ? (
     copy.ready
@@ -83,19 +90,21 @@ export function CliSubscriptionRow({ rowId, name, capabilities, status, loading,
           <button
             type="button"
             onClick={() => setShowSteps((v) => !v)}
-            className="cursor-pointer text-[10px] text-text-dim transition-colors hover:text-text-secondary"
+            disabled={!gate.available}
+            aria-describedby={describedBy}
+            className="cursor-pointer text-[10px] text-text-dim transition-colors hover:text-text-secondary disabled:cursor-default disabled:opacity-50"
           >
             {showSteps ? 'Hide steps' : 'How to set up'}
           </button>
           {!ready && (
-            <Button variant="secondary" size="sm" onClick={onRefresh} disabled={loading}>
+            <Button variant="secondary" size="sm" onClick={onRefresh} disabled={loading || !gate.available} aria-describedby={describedBy}>
               {loading ? 'Checking…' : 'Check again'}
             </Button>
           )}
         </>
       }
       below={
-        showSteps ? (
+        showSteps && gate.available ? (
           <div className="rounded-[6px] bg-app-base px-3 py-2" style={{ border: '0.5px solid var(--color-border)' }}>
             <ol className="list-decimal space-y-1 pl-4 text-[11px] leading-snug text-text-muted">
               {copy.steps.map((step, i) => (

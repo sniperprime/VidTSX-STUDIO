@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
-import { Button, Modal } from '@shared/components';
+import { useEffect, useId, useState } from 'react';
+import { Button, CapabilityNote, Modal } from '@shared/components';
+import { useCapability } from '@shared/hooks/useCapabilities';
 import type { AiRuntimeStatus, AiRuntimeVariant, PythonModelPreflightIpc } from '@shared/ipc/types';
 
 interface AiRuntimeInstallDialogProps {
@@ -23,6 +24,8 @@ export function AiRuntimeInstallDialog({ title, preflight, note, onConfirm, onCa
   const action = preflight.action;
   const includesRuntime = action !== undefined && action.kind !== 'download-model';
   const [runtime, setRuntime] = useState<AiRuntimeStatus | null>(null);
+  const gate = useCapability('aiRuntime');
+  const reasonId = useId();
 
   useEffect(() => {
     if (!includesRuntime) return;
@@ -41,26 +44,35 @@ export function AiRuntimeInstallDialog({ title, preflight, note, onConfirm, onCa
   return (
     <Modal isOpen onClose={onCancel} title={title}>
       <div className="p-4 max-w-[440px] space-y-3" data-testid="ai-runtime-install-dialog">
-        <p className="text-[12px] text-text-secondary leading-relaxed">{preflight.message}</p>
-        {includesRuntime && (
+        {gate.reason ? (
+          <CapabilityNote gate={gate} id={reasonId} className="!text-[12px]" />
+        ) : (
+          <p className="text-[12px] text-text-secondary leading-relaxed">{preflight.message}</p>
+        )}
+        {includesRuntime && gate.available && (
           <p className="text-[11px] text-text-dim leading-relaxed">
             The AI runtime runs background removal and Image → 3D on your computer. You can remove it later from the AI page (Overview tab).
             {note ? ` ${note}` : ''}
             {recommended && runtime && recommended === runtime.recommendedVariant ? ` Recommended here: the ${VARIANT_LABEL[recommended]} runtime. ${runtime.recommendationReason}` : ''}
           </p>
         )}
-        {!action && (
+        {!action && gate.available && (
           <p className="text-[11px] text-accent-amber">This cannot be fixed from here. Open the AI page (Overview tab) for details.</p>
         )}
         <div className="flex items-center justify-end gap-2 pt-1">
           <Button variant="secondary" onClick={onCancel}>Not now</Button>
           {action && (
-            <Button variant="hero" onClick={() => onConfirm(action.variant)}>
+            <Button
+              variant="hero"
+              onClick={() => onConfirm(action.variant)}
+              disabled={!gate.available}
+              aria-describedby={gate.reason ? reasonId : undefined}
+            >
               {action.label}
             </Button>
           )}
         </div>
-        {includesRuntime && other && other.variant === 'cpu' && (
+        {includesRuntime && gate.available && other && other.variant === 'cpu' && (
           <div className="text-right">
             <button
               type="button"

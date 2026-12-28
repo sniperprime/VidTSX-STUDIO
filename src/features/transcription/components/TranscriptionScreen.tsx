@@ -1,4 +1,6 @@
-import { Button, ProgressBar } from '@shared/components';
+import { useCapability } from '@shared/hooks/useCapabilities';
+import { useId } from 'react';
+import { Button, CapabilityNote, ProgressBar } from '@shared/components';
 import { NativeSelect } from '@renderer/components/NativeSelect';
 import { useTranscription, type EngineChoice } from '../hooks/useTranscription';
 import { useTranscriptionProjects } from '../hooks/useTranscriptionProjects';
@@ -84,6 +86,8 @@ export function TranscriptionScreen() {
     isProcessing,
     hasResult,
   } = useTranscription();
+  const whisperGate = useCapability('whisper');
+  const whisperReasonId = useId();
 
   const { projects, refresh: refreshProjects, deleteProject } = useTranscriptionProjects();
 
@@ -177,9 +181,13 @@ export function TranscriptionScreen() {
           {/* Whisper not installed warning */}
           {engine === 'whisper' && !whisperReady && (
             <div className={`mb-4 p-3 ${LOOK.noteWarn}`}>
-              <div className="text-[12px] text-accent-amber">
-                Whisper is not installed. Install it from the AI Models screen (Audio tab).
-              </div>
+              {whisperGate.reason ? (
+                <CapabilityNote gate={whisperGate} id={whisperReasonId} className="!text-[12px] !text-accent-amber" />
+              ) : (
+                <div className="text-[12px] text-accent-amber">
+                  Whisper is not installed. Install it from the AI Models screen (Audio tab).
+                </div>
+              )}
             </div>
           )}
 

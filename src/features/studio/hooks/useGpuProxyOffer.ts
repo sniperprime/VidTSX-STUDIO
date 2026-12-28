@@ -1,3 +1,4 @@
+import { useCapability } from '@shared/hooks/useCapabilities';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DownloadProgressEvent, StudioProxyEncoderStatusResponse } from '@shared/ipc/types';
 import type { StudioMediaAsset } from '../types';
@@ -77,10 +78,12 @@ export function useGpuProxyOffer(project: OfferProject | null): GpuProxyOffer {
   const [percent, setPercent] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<{ ok: boolean; text: string } | null>(null);
+  // Never offer a download this computer cannot use.
+  const canDownload = useCapability('ffmpegFull').available;
 
   const considerImport = useCallback(async (imported: StudioMediaAsset[]) => {
     // Cheap gates first: no IPC for HD imports or after "Not now".
-    if (!imported.some(isFourKVideo) || readOfferDismissed(sessionStore())) return;
+    if (!canDownload || !imported.some(isFourKVideo) || readOfferDismissed(sessionStore())) return;
     try {
       const res = await window.api.studioProxyEncoderStatus();
       if (!shouldOfferGpuProxyDownload(imported, res, false)) return;
@@ -92,7 +95,7 @@ export function useGpuProxyOffer(project: OfferProject | null): GpuProxyOffer {
     } catch {
       // No status, no card — the Settings row still offers the download.
     }
-  }, []);
+  }, [canDownload]);
 
   useEffect(() => {
     if (phase !== 'downloading') return undefined;

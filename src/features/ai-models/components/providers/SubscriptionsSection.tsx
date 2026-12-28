@@ -1,5 +1,6 @@
 import { Panel } from '@shared/components';
 import type { LlmProviderConfig } from '@shared/ipc/types';
+import { useCapability } from '@shared/hooks/useCapabilities';
 import { useImageCliStatus } from '../../hooks/useImageCliStatus';
 import type { LlmProvidersApi } from '../../hooks/useProviderKeyDrafts';
 import { CliSubscriptionRow, type CliSubscriptionCopy } from './CliSubscriptionRow';
@@ -74,6 +75,8 @@ interface SubscriptionsSectionProps {
 export function SubscriptionsSection({ llm, onLlmChange }: SubscriptionsSectionProps) {
   const gemini = useImageCliStatus('gemini-cli');
   const codex = useImageCliStatus('codex-cli');
+  const geminiGate = useCapability('agyCli');
+  const codexGate = useCapability('codexCli');
   const subscriptionLlms = llm.providers.filter(
     (p) => p.authMode === 'subscription' && p.id !== 'local' && !isCustomProvider(p.id),
   );
@@ -98,6 +101,7 @@ export function SubscriptionsSection({ llm, onLlmChange }: SubscriptionsSectionP
         loading={gemini.loading}
         onRefresh={() => void gemini.refresh()}
         copy={GEMINI_CLI_COPY}
+        gate={geminiGate}
       />
       <CliSubscriptionRow
         rowId="codex-cli"
@@ -107,6 +111,7 @@ export function SubscriptionsSection({ llm, onLlmChange }: SubscriptionsSectionP
         loading={codex.loading}
         onRefresh={() => void codex.refresh()}
         copy={CODEX_CLI_COPY}
+        gate={codexGate}
       />
     </Panel>
   );

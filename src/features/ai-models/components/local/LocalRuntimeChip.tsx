@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import { Button, ProgressBar, StatusBadge } from '@shared/components';
+import { useId, useState } from 'react';
+import { Button, CapabilityNote, ProgressBar, StatusBadge } from '@shared/components';
+import type { FeatureGate } from '@shared/capabilities/capability-store';
 
 export type LocalRuntimeState =
   | 'checking'
@@ -40,6 +41,8 @@ interface LocalRuntimeChipProps {
   error?: string | null;
   /** Hidden while checking or installing. */
   alternative?: LocalRuntimeAlternative;
+  /** Whether this computer can run it; an installed runtime stays as it is. */
+  gate: FeatureGate;
 }
 
 const BADGE: Record<LocalRuntimeState, { tone: 'success' | 'warn' | 'error' | 'neutral' | 'accent'; label: string }> = {
@@ -70,8 +73,11 @@ export function LocalRuntimeChip({
   progressLabel,
   error,
   alternative,
+  gate,
 }: LocalRuntimeChipProps) {
   const [armed, setArmed] = useState(false);
+  const reasonId = useId();
+  const blocked = !gate.available && state !== 'installed';
   const badge = BADGE[state];
   const idle = state !== 'installing' && state !== 'checking';
   const showAction = Boolean(actionLabel && onAction) && idle;
@@ -101,14 +107,17 @@ export function LocalRuntimeChip({
             variant={state === 'installed' ? 'secondary' : 'primary'}
             size="sm"
             onClick={onAction}
-            disabled={actionDisabled}
+            disabled={actionDisabled || blocked}
+            aria-describedby={blocked && gate.reason ? reasonId : undefined}
           >
             {actionLabel}
           </Button>
         )}
       </div>
 
-      {alternative && idle && (
+      {blocked && <CapabilityNote gate={gate} id={reasonId} className="mt-1" />}
+
+      {alternative && idle && !blocked && (
         <div className="mt-1 flex flex-wrap items-baseline gap-x-2 text-[10px] text-text-dim" data-runtime-alternative>
           <button
             type="button"
@@ -129,7 +138,7 @@ export function LocalRuntimeChip({
         </div>
       )}
 
-      {error && <div className="mt-1 text-[11px] text-accent-red">{error}</div>}
+      {error && !blocked && <div className="mt-1 text-[11px] text-accent-red">{error}</div>}
     </div>
   );
 }

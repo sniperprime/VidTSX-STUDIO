@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Button, ErrorBanner, ProgressBar } from '@shared/components';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Button, CapabilityNote, ErrorBanner, ProgressBar } from '@shared/components';
+import { useCapability } from '@shared/hooks/useCapabilities';
 import type { ThreeDRuntimeInfo } from '../hooks/useThreeDRuntime';
 import { clampQuality, overallPercent, qualityOptions, randomSeed, STAGE_LABELS } from '../services/threed-request';
 import type { GenerationError, GenerationJob, GenerationSettings, Quality, Sd3dSource } from '../types';
@@ -46,6 +47,8 @@ export function ControlPanel({ runtime, job, error, onGenerate, onCancel, onDism
   const [seed, setSeed] = useState<number | null>(null);
   const [forceCpu, setForceCpu] = useState(false);
   const [showPicker, setShowPicker] = useState(false);
+  const gate = useCapability('aiRuntime');
+  const reasonId = useId();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const options = useMemo(() => qualityOptions(runtime.vramGB, runtime.variant), [runtime.vramGB, runtime.variant]);
@@ -173,7 +176,8 @@ export function ControlPanel({ runtime, job, error, onGenerate, onCancel, onDism
         </div>
 
         {/* Runtime line */}
-        <div className={`text-[10px] ${LOOK.label}`}>
+        {gate.reason && <CapabilityNote gate={gate} id={reasonId} />}
+        <div className={`text-[10px] ${LOOK.label}`} hidden={!gate.available}>
           {runtime.state === 'installed'
             ? `AI runtime: ${gpu ? `GPU (${runtime.gpuName ?? 'CUDA'})` : 'CPU'} · ${estimate}`
             : runtime.state === 'unknown'
@@ -200,7 +204,7 @@ export function ControlPanel({ runtime, job, error, onGenerate, onCancel, onDism
             </div>
           </div>
         ) : (
-          <Button variant="hero" onClick={generate} disabled={!canGenerate} className="w-full" title={!draft ? 'Add a photo first' : undefined}>
+          <Button variant="hero" onClick={generate} disabled={!canGenerate || !gate.available} aria-describedby={gate.reason ? reasonId : undefined} className="w-full" title={!draft ? 'Add a photo first' : undefined}>
             Generate 3D model
           </Button>
         )}

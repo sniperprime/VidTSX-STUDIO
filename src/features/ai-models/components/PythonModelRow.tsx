@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import { StatusBadge } from '@shared/components';
+import { useId, useState } from 'react';
+import { CapabilityNote, StatusBadge } from '@shared/components';
+import { useCapability } from '@shared/hooks/useCapabilities';
 import type { PythonModelStatusIpc } from '@shared/ipc/types';
 import type { ModelDownloadStatus } from '../hooks/useImageLibrary';
 import { DownloadCell } from './DownloadCell';
@@ -41,7 +42,10 @@ function formatSeconds(s: number): string {
  */
 export function PythonModelRow({ model, download, onDownload, onInstallAll, onRemove, onPause, onResume, onCancel, onOpenExternal }: PythonModelRowProps) {
   const [confirming, setConfirming] = useState(false);
+  const gate = useCapability('aiRuntime');
+  const reasonId = useId();
   const issue = runtimeIssue(model);
+  const offersRuntime = issue !== null && model.runtime.state !== 'installing';
   const busy = download !== undefined || model.downloading;
   const missingFiles = model.files.filter((f) => !f.present);
   const seconds = model.estimatedSeconds;
@@ -83,8 +87,8 @@ export function PythonModelRow({ model, download, onDownload, onInstallAll, onRe
                 Download
               </button>
             )}
-            {issue && model.runtime.state !== 'installing' && (
-              <button onClick={() => onInstallAll(model.id)} disabled={busy} className={`px-2 h-[24px] text-[10px] disabled:opacity-50 ${ROW_BUTTON.outline}`} title="Install the AI runtime (recommended variant) and download the model">
+            {offersRuntime && (
+              <button onClick={() => onInstallAll(model.id)} disabled={busy || !gate.available} aria-describedby={gate.reason ? reasonId : undefined} className={`px-2 h-[24px] text-[10px] disabled:opacity-50 ${ROW_BUTTON.outline}`} title="Install the AI runtime (recommended variant) and download the model">
                 {model.installed ? 'Install runtime' : 'Install runtime + model'}
               </button>
             )}
@@ -98,6 +102,8 @@ export function PythonModelRow({ model, download, onDownload, onInstallAll, onRe
           </div>
         )}
       </div>
+
+      {!busy && offersRuntime && <CapabilityNote gate={gate} id={reasonId} className="mt-1 text-right" />}
 
       {!busy && missingFiles.length > 0 && model.installed === false && missingFiles.length !== model.files.length && (
         <div className="mt-1 pl-1 text-[10px] text-text-dim">

@@ -1,3 +1,4 @@
+import { useCapability } from '@shared/hooks/useCapabilities';
 import { useMemo } from 'react';
 import { SectionHeader, StatusBadge } from '@shared/components';
 import { Select } from '@shared/components/Select';
@@ -34,6 +35,7 @@ function openProviders(): void {
 export function AudioTabContent() {
   const { whisperModel, setWhisperModel, loading: settingsLoading } = useSettings();
   const whisper = useWhisper();
+  const whisperGate = useCapability('whisper');
   const sections = useMemo(() => splitWhisperCatalog(whisper.models), [whisper.models]);
   const rows = useMemo(
     () => ({ recommended: sections.recommended.map(whisperToCatalogRow), all: sections.all.map(whisperToCatalogRow) }),
@@ -58,6 +60,7 @@ export function AudioTabContent() {
   const runtime = (
     <LocalRuntimeChip
       id="whisper-cpp"
+      gate={whisperGate}
       name="whisper.cpp"
       description="Runs the Whisper models for transcription and captions on your CPU or GPU. Downloaded once from the official release."
       state={binary.installing ? 'installing' : binary.installed ? 'installed' : 'missing'}

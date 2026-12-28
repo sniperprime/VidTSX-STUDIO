@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react';
-import { Button } from '@shared/components';
+import { useId, type ReactNode } from 'react';
+import { Button, CapabilityNote } from '@shared/components';
+import { useCapability } from '@shared/hooks/useCapabilities';
 import { useBackgroundSettings } from '../../../hooks/useBackgroundSettings';
 
 const BACKGROUND_ERROR_ID = 'background-settings-error';
@@ -44,6 +45,9 @@ function Toggle({ id, label, hint, checked, busy, invalid, disabled = false, onC
  *  Self-contained: reads and writes over its own IPC. */
 export function BackgroundRow() {
   const { settings, canStartWithWindows, loadError, saveError, saving, reload, save } = useBackgroundSettings();
+  // Hidden, not disabled, where the app cannot start at sign-in: both settings below depend on it.
+  const startAtLogin = useCapability('startAtLogin');
+  const reasonId = useId();
 
   if (loadError) {
     return (
@@ -71,34 +75,39 @@ export function BackgroundRow() {
         invalid={saveError !== null}
         onChange={(closeToTray) => void save({ closeToTray })}
       />
-      <Toggle
-        id="background-start-with-windows"
-        label="Start with Windows"
-        hint={
-          canStartWithWindows ? (
-            'VidTSX Studio starts when you sign in to Windows, ready to render.'
-          ) : (
-            <>
-              VidTSX Studio starts when you sign in to Windows, ready to render.{' '}
-              <span data-background-dev-note>This development copy saves the setting but does not register with Windows; only the installed app does.</span>
-            </>
-          )
-        }
-        checked={settings.startWithWindows}
-        busy={saving}
-        invalid={saveError !== null}
-        onChange={(startWithWindows) => void save({ startWithWindows })}
-      />
-      <Toggle
-        id="background-start-minimized"
-        label="Start minimized"
-        hint="When Windows starts the app, it waits in the tray with no window. Starting it yourself always opens the window."
-        checked={settings.startMinimized}
-        busy={saving}
-        invalid={saveError !== null}
-        disabled={!settings.startWithWindows}
-        onChange={(startMinimized) => void save({ startMinimized })}
-      />
+      {startAtLogin.retry && <CapabilityNote gate={startAtLogin} id={reasonId} />}
+      {startAtLogin.available && (
+        <>
+        <Toggle
+          id="background-start-with-windows"
+          label="Start with Windows"
+          hint={
+            canStartWithWindows ? (
+              'VidTSX Studio starts when you sign in to Windows, ready to render.'
+            ) : (
+              <>
+                VidTSX Studio starts when you sign in to Windows, ready to render.{' '}
+                <span data-background-dev-note>This development copy saves the setting but does not register with Windows; only the installed app does.</span>
+              </>
+            )
+          }
+          checked={settings.startWithWindows}
+          busy={saving}
+          invalid={saveError !== null}
+          onChange={(startWithWindows) => void save({ startWithWindows })}
+        />
+        <Toggle
+          id="background-start-minimized"
+          label="Start minimized"
+          hint="When Windows starts the app, it waits in the tray with no window. Starting it yourself always opens the window."
+          checked={settings.startMinimized}
+          busy={saving}
+          invalid={saveError !== null}
+          disabled={!settings.startWithWindows}
+          onChange={(startMinimized) => void save({ startMinimized })}
+        />
+        </>
+      )}
       {saveError && <div id={BACKGROUND_ERROR_ID} className="text-[10px] text-accent-red" role="alert">{saveError}</div>}
     </div>
   );
