@@ -410,6 +410,13 @@ mac:
       arch: [arm64]
   # The bundled ffmpeg needs macOS 15.
   minimumSystemVersion: '15.0'
+  icon: resources/icon.icns
+  # The menu bar icon (platform/tray-icon.ts). Added to the shared extraResources.
+  extraResources:
+    - from: resources/icons
+      to: icons
+      filter:
+        - "trayTemplate*.png"
   # Programs the app starts: macOS cannot run a file from inside app.asar.
   asarUnpack:
     - "node_modules/@remotion/compositor-darwin-arm64/**"
@@ -436,3 +443,12 @@ mac:
     - "!**/node_modules/lightningcss-win32-x64-msvc/**/*"
     # Windows builds inside packages that carry every platform (bufferutil, bare-*).
     - "!**/node_modules/**/prebuilds/win32-*/**/*"
+dmg:
+  # The app beside a shortcut to Applications, to drag it onto.
+  contents:
+    - x: 130
+      y: 220
+    - x: 410
+      y: 220
+      type: link
+      path: /Applications
