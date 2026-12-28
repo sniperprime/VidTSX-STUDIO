@@ -4,6 +4,7 @@ import { registerAllIPC } from './ipc/register';
 import { installQuitFlushGuard } from './ipc/flush-guard';
 import { installFullScreenEvents } from './platform/fullscreen-events';
 import { installAppMenu } from './services/app-menu-install';
+import { offerMoveToApplications } from './services/move-to-applications-offer';
 import { ensureProjectsDir } from './utils/paths';
 import { initLLMEngine } from './services/llm-init';
 import { initImageEngine } from './services/image-init';
@@ -320,6 +321,10 @@ export async function startApp(splashHandle: SplashHandle | null, boot: BootMark
   const { getTsxJobsMaxConcurrent } = await import('./services/settings');
   tsxJobEngine.configure({ maxConcurrent: await getTsxJobsMaxConcurrent() });
   await tsxJobEngine.restore();
+
+  // macOS: a move that works quits and restarts, so stop here. Only after the
+  // restores above: quitting saves them, and unread lists would be saved empty.
+  if (await offerMoveToApplications()) return;
 
   // TSX builder dev entry (docs/studio/TSX_BUILDER_DESIGN.md §5): dev builds, plus a
   // packaged PROBE build (`electron-vite build --mode probe`, P2 part 5: the free
