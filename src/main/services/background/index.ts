@@ -10,7 +10,8 @@ import { applyBackgroundChange } from './apply-change';
 import { applyLoginItem } from './login-item';
 import { electronLoginItem } from './electron-login-item';
 import { startedByWindows, startsHidden } from './start-rules';
-import { decideClose, type CloseDecision } from './close-decision';
+import { closeAsksFirst, decideClose, type CloseDecision } from './close-decision';
+import { hideMainWindow } from '../../platform/hide-window';
 import { createTrayNotice } from './tray-notice';
 import { createTrayController, type QueueSnapshot, type TrayController } from './tray-controller';
 import { makeElectronTray } from './electron-tray';
@@ -144,7 +145,7 @@ export function closeDecision(): CloseDecision {
     // Settings unreadable: the safe path is the old behaviour (closing quits).
     log.error('Could not read the background settings; closing the window quits', err);
   }
-  return decideClose({ closeToTray, quitting, trayReady: controller?.isReady() ?? false });
+  return decideClose({ closeToTray, quitting, trayReady: controller?.isReady() ?? false, platform: process.platform });
 }
 
 const showTrayNoticeOnce = createTrayNotice({
@@ -173,7 +174,7 @@ export function installCloseToTray(win: BrowserWindow): void {
   win.on('close', (event) => {
     if (closeDecision() !== 'hide') return;
     event.preventDefault();
-    win.hide();
+    hideMainWindow(win, process.platform);
     log.info('Window closed to the tray');
     showTrayNoticeOnce();
   });
@@ -184,6 +185,11 @@ export function installCloseToTray(win: BrowserWindow): void {
 export function installQuitQuestion(win: BrowserWindow): void {
   win.on('close', (event) => {
     if (closeDecision() === 'hide') return;
+    if (!closeAsksFirst(process.platform)) {
+      // Closing does not quit, so nothing stops. A quit question already up keeps the window.
+      if (quitQuestionOpen()) event.preventDefault();
+      return;
+    }
     quitMayProceed(event, () => {
       if (!win.isDestroyed()) win.close();
     });
