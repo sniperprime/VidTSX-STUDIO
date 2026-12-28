@@ -21,7 +21,7 @@ export function offerMoveToApplications(): Promise<boolean> {
         type: 'question',
         title: 'VidTSX Studio',
         message: 'Move VidTSX Studio to the Applications folder?',
-        detail: 'The app restarts from there. A copy already in that folder goes to the Trash.',
+        detail: 'It restarts from there, and a copy already in that folder goes to the Trash.',
         buttons: ['Move to Applications', 'Not now'],
         defaultId: 0,
         cancelId: 1,
