@@ -72,7 +72,7 @@ export function BackgroundRow() {
         label={forPlatform('Keep running in the tray when I close the window', 'Keep running in the menu bar when I close the window')}
         hint={forPlatform(
           'Renders carry on after you close the window. Open or quit the app from its icon in the tray, by the clock.',
-          'Renders carry on, and you can open or quit the app from its icon in the menu bar.',
+          'Adds an icon in the menu bar where you can open or quit the app.',
         )}
         checked={settings.closeToTray}
         busy={saving}

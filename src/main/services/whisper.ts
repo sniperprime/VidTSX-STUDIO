@@ -110,7 +110,7 @@ export async function downloadWhisperBinary(onProgress?: ProgressCallback): Prom
   await fs.mkdir(whisperDir, { recursive: true });
 
   if (process.platform !== 'win32') {
-    throw new Error('Installing whisper.cpp is not available on this computer yet.');
+    throw new Error('The transcription engine download is not available on this computer yet.');
   }
 
   const zipPath = path.join(whisperDir, 'whisper-bin-x64.zip');

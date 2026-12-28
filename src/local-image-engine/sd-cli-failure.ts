@@ -112,7 +112,7 @@ function matchesAny(output: string, patterns: RegExp[]): boolean {
 /** The engine or one of its files is missing. */
 function missingEngine(platform: NodeJS.Platform): SdCliFailure {
   if (platform === 'darwin') {
-    return { code: 'missing-dll', message: 'The local image engine could not start on this Mac.' };
+    return { code: 'missing-dll', message: 'The local AI engine could not start on this Mac.' };
   }
   return {
     code: 'missing-dll',

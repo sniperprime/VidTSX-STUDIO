@@ -74,7 +74,7 @@ describe('classifySdCliFailure', () => {
   it('says it plainly on a Mac, with no Windows advice', () => {
     expect(classifySdCliFailure(null, 'sd-cli process error: ENOENT', 'darwin')).toEqual({
       code: 'missing-dll',
-      message: 'The local image engine could not start on this Mac.',
+      message: 'The local AI engine could not start on this Mac.',
     });
   });
 
