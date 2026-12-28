@@ -57,7 +57,8 @@ export function LlmSubscriptionRow({ provider, testState, onUpdate, onTest }: Ll
       }
       detail={
         <div className="text-[11px] leading-snug text-text-muted">
-          Uses the Claude Code sign-in on this machine — nothing to enter. Not signed in yet? Click{' '}
+          Uses the Claude Code sign-in on this machine — nothing to enter.{' '}
+          {!gate.reason && 'Not signed in yet? Click '}
           <button
             type="button"
             onClick={() => void claude.signIn()}
@@ -67,7 +68,7 @@ export function LlmSubscriptionRow({ provider, testState, onUpdate, onTest }: Ll
           >
             Sign in
           </button>
-          : a window opens, finish in your browser, then Test connection.
+          {!gate.reason && ': a window opens, finish in your browser, then Test connection.'}
           <CapabilityNote gate={gate} id={reasonId} className="mt-1" />
           {claude.result && !claude.result.success && (
             <span className="mt-1 block text-accent-red">{claude.result.error}</span>

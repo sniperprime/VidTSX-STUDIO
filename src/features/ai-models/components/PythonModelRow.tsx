@@ -46,6 +46,7 @@ export function PythonModelRow({ model, download, onDownload, onInstallAll, onRe
   const reasonId = useId();
   const issue = runtimeIssue(model);
   const offersRuntime = issue !== null && model.runtime.state !== 'installing';
+  const downloadBlocked = !gate.available && model.runtime.state !== 'installed';
   const busy = download !== undefined || model.downloading;
   const missingFiles = model.files.filter((f) => !f.present);
   const seconds = model.estimatedSeconds;
@@ -83,7 +84,7 @@ export function PythonModelRow({ model, download, onDownload, onInstallAll, onRe
         ) : (
           <div className="flex items-center gap-1.5">
             {!model.installed && (
-              <button onClick={() => onDownload(model.id)} disabled={busy} className={`px-2 h-[24px] text-[10px] disabled:opacity-50 ${ROW_BUTTON.main}`} title="Download the model files">
+              <button onClick={() => onDownload(model.id)} disabled={busy || downloadBlocked} aria-describedby={gate.reason ? reasonId : undefined} className={`px-2 h-[24px] text-[10px] disabled:opacity-50 ${ROW_BUTTON.main}`} title="Download the model files">
                 Download
               </button>
             )}

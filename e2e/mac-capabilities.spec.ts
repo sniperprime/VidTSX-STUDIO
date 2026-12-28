@@ -36,7 +36,7 @@ async function openAiModels(page: Page, section: string): Promise<void> {
 
 const openSettings = (page: Page) => page.getByTitle('Settings').filter({ visible: true }).first().click();
 
-/** Stand in for main's answer; `null` restores a working one. */
+/** Replace main's answer with `answer`. */
 async function answerCapabilities(app: ElectronApplication, answer: unknown): Promise<void> {
   await app.evaluate(({ ipcMain }, value) => {
     ipcMain.removeHandler('app:get-capabilities');
@@ -73,6 +73,7 @@ test('AI Models switches off what a Mac cannot install or sign in to, and says w
 
     await openAiModels(page, 'providers');
     await expect(page.getByRole('button', { name: 'Sign in', exact: true }).filter({ visible: true })).toBeDisabled();
+    await expect(page.getByText('a window opens')).toHaveCount(0);
     const google = on(page, '[data-provider-row="gemini-cli"]');
     await expect(google).toContainText(REASON);
     await expect(google.getByRole('button', { name: 'How to set up' })).toBeDisabled();
@@ -85,6 +86,12 @@ test('AI Models switches off what a Mac cannot install or sign in to, and says w
     const whisper = on(page, '[data-local-runtime="whisper-cpp"]');
     await expect(whisper).toContainText(REASON);
     await expect(whisper.getByRole('button', { name: 'Install' })).toBeDisabled();
+    // A model is of no use without its engine, so it is not offered for download.
+    await expect(on(page, '[data-catalog-row] button:has-text("Download")').first()).toBeDisabled();
+
+    await openAiModels(page, 'image');
+    await expect(on(page, '[data-local-runtime="sd-cli"]')).toContainText(REASON);
+    await expect(on(page, '[data-catalog-row] button:has-text("Download")').first()).toBeDisabled();
   });
 });
 

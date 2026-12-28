@@ -49,6 +49,7 @@ export function ControlPanel({ runtime, job, error, onGenerate, onCancel, onDism
   const [showPicker, setShowPicker] = useState(false);
   const gate = useCapability('aiRuntime');
   const reasonId = useId();
+  const blocked = !gate.available && runtime.state !== 'installed';
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const options = useMemo(() => qualityOptions(runtime.vramGB, runtime.variant), [runtime.vramGB, runtime.variant]);
@@ -176,8 +177,7 @@ export function ControlPanel({ runtime, job, error, onGenerate, onCancel, onDism
         </div>
 
         {/* Runtime line */}
-        {gate.reason && <CapabilityNote gate={gate} id={reasonId} />}
-        <div className={`text-[10px] ${LOOK.label}`} hidden={!gate.available}>
+        <div className={`text-[10px] ${LOOK.label}`} hidden={blocked}>
           {runtime.state === 'installed'
             ? `AI runtime: ${gpu ? `GPU (${runtime.gpuName ?? 'CUDA'})` : 'CPU'} · ${estimate}`
             : runtime.state === 'unknown'
@@ -204,10 +204,11 @@ export function ControlPanel({ runtime, job, error, onGenerate, onCancel, onDism
             </div>
           </div>
         ) : (
-          <Button variant="hero" onClick={generate} disabled={!canGenerate || !gate.available} aria-describedby={gate.reason ? reasonId : undefined} className="w-full" title={!draft ? 'Add a photo first' : undefined}>
+          <Button variant="hero" onClick={generate} disabled={!canGenerate || blocked} aria-describedby={blocked && gate.reason ? reasonId : undefined} className="w-full" title={!draft ? 'Add a photo first' : undefined}>
             Generate 3D model
           </Button>
         )}
+        {blocked && <CapabilityNote gate={gate} id={reasonId} />}
         {error && <ErrorBanner message={error.message} details={error.details} onDismiss={onDismissError} />}
       </div>
 

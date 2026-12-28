@@ -47,6 +47,8 @@ export function AudioTabContent() {
   // Licence first (plan L2): a size whose licence needs acceptance asks before its download starts.
   const gate = useLicenceGate();
   const catalogActions = {
+    // Without whisper.cpp, and no way to get it here, a model is of no use.
+    downloadBlocked: !whisperGate.available && !binary.installed,
     onDownload: gate.guard(
       (id) => profileLicences(whisper.models, id),
       (id) => whisper.downloadModel(id),

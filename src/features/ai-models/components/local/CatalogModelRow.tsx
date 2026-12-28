@@ -19,6 +19,8 @@ export interface CatalogRowActions {
   onOpenExternal?: (url: string) => void;
   /** "Get ↗" on a link-only entry (X94): the licence gate runs before the source page opens. */
   onOpenSource?: (id: string, url: string) => void;
+  /** The engine these models need cannot be had here: Download is off (the runtime chip says why). */
+  downloadBlocked?: boolean;
 }
 
 interface CatalogModelRowProps extends CatalogRowActions {
@@ -32,7 +34,7 @@ interface CatalogModelRowProps extends CatalogRowActions {
  * Download (or Get ↗ for link-only entries) on the right — a download in
  * flight replaces the actions with the shared progress cell.
  */
-export function CatalogModelRow({ row, download, onDownload, onPause, onResume, onCancel, onOpenExternal, onOpenSource }: CatalogModelRowProps) {
+export function CatalogModelRow({ row, download, onDownload, onPause, onResume, onCancel, onOpenExternal, onOpenSource, downloadBlocked }: CatalogModelRowProps) {
   const sourceUrl = row.sourceUrl;
   // A link-only entry gets its file from that page, so its licence is asked first (X94).
   const openSource = (url: string) =>
@@ -85,7 +87,8 @@ export function CatalogModelRow({ row, download, onDownload, onPause, onResume, 
             <button
               type="button"
               onClick={() => onDownload(row.id)}
-              className={`h-[24px] px-2 text-[10px] ${ROW_BUTTON.main}`}
+              disabled={downloadBlocked}
+              className={`h-[24px] px-2 text-[10px] disabled:cursor-default disabled:opacity-50 ${ROW_BUTTON.main}`}
             >
               Download
             </button>

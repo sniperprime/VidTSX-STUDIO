@@ -12,6 +12,7 @@ import { LicencePrompt } from './LicencePrompt';
 import { AllModelsList } from './local/AllModelsList';
 import { LocalModelPage } from './local/LocalModelPage';
 import { LocalModelStatusStrip } from './local/LocalModelStatusStrip';
+import { useEngineDownloadsBlocked } from '../hooks/useEngineDownloadsBlocked';
 import { RecommendedModelsList } from './local/RecommendedModelsList';
 import { SdCliRuntimeChip } from './local/SdCliRuntimeChip';
 
@@ -38,7 +39,9 @@ export function VideoModelsContent() {
 
   const readyCount = lib.scan.installed.filter((m) => m.ready).length;
   const experimental = localVideoExperimentalLabel();
+  const downloadBlocked = useEngineDownloadsBlocked();
   const catalogActions = {
+    downloadBlocked,
     onDownload: gate.guard(licencesOf, lib.downloadProfile),
     onPause: lib.pauseDownload,
     onResume: lib.resumeDownload,
@@ -87,7 +90,7 @@ export function VideoModelsContent() {
           downloads={lib.downloads}
           rowErrors={lib.rowErrors}
           licences={installedLicences}
-          onDownloadCompanions={gate.guard(licencesOf, lib.downloadCompanions)}
+          onDownloadCompanions={downloadBlocked ? undefined : gate.guard(licencesOf, lib.downloadCompanions)}
           onPauseDownload={lib.pauseDownload}
           onResumeDownload={lib.resumeDownload}
           onCancelDownload={lib.cancelDownload}

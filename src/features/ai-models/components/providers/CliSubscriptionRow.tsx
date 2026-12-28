@@ -56,7 +56,7 @@ export function CliSubscriptionRow({ rowId, name, capabilities, status, loading,
     <StatusBadge tone="neutral">Not installed</StatusBadge>
   );
 
-  const line = !gate.available ? (
+  const line = gate.reason ? (
     <CapabilityNote gate={gate} id={reasonId} className="!text-[11px]" />
   ) : probing ? (
     'Looking for the command-line tool…'
