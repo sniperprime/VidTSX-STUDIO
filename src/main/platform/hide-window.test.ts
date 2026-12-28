@@ -2,30 +2,27 @@ import { EventEmitter } from 'node:events';
 import { describe, expect, it, vi } from 'vitest';
 import { hideMainWindow } from './hide-window';
 
-function fakeWindow({ fullScreen = false, pageGone = false } = {}) {
+function fakeWindow({ fullScreen = false, destroyed = false } = {}) {
   const win = new EventEmitter() as EventEmitter & Record<string, unknown>;
-  const calls = { hide: vi.fn(), send: vi.fn(), setFullScreen: vi.fn() };
+  const calls = { hide: vi.fn(), setFullScreen: vi.fn() };
   win.hide = calls.hide;
   win.setFullScreen = calls.setFullScreen;
   win.isFullScreen = () => fullScreen;
-  win.isDestroyed = () => false;
-  win.webContents = { send: calls.send, isDestroyed: () => pageGone };
+  win.isDestroyed = () => destroyed;
   return { win: win as never, emitter: win, ...calls };
 }
 
 describe('hiding the main window', () => {
-  it('only hides on Windows', () => {
+  it('only hides on Windows, full screen or not', () => {
     const t = fakeWindow({ fullScreen: true });
     hideMainWindow(t.win, 'win32');
     expect(t.hide).toHaveBeenCalledTimes(1);
-    expect(t.send).not.toHaveBeenCalled();
     expect(t.setFullScreen).not.toHaveBeenCalled();
   });
 
-  it('on macOS asks the page to save, then hides', () => {
+  it('hides a normal window at once on macOS', () => {
     const t = fakeWindow();
     hideMainWindow(t.win, 'darwin');
-    expect(t.send).toHaveBeenCalledWith('studio:flush:request');
     expect(t.hide).toHaveBeenCalledTimes(1);
   });
 
@@ -38,10 +35,10 @@ describe('hiding the main window', () => {
     expect(t.hide).toHaveBeenCalledTimes(1);
   });
 
-  it('still hides when the page is gone', () => {
-    const t = fakeWindow({ pageGone: true });
+  it('does nothing more when the window is gone before full screen ends', () => {
+    const t = fakeWindow({ fullScreen: true, destroyed: true });
     hideMainWindow(t.win, 'darwin');
-    expect(t.send).not.toHaveBeenCalled();
-    expect(t.hide).toHaveBeenCalledTimes(1);
+    t.emitter.emit('leave-full-screen');
+    expect(t.hide).not.toHaveBeenCalled();
   });
 });

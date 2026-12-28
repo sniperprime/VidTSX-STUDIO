@@ -1,18 +1,11 @@
-// Hiding the main window (close with "Keep running" on). macOS needs two extra
-// steps: ask the page to save now, since no close will follow, and leave full
-// screen first, because hiding a full screen window leaves a black screen.
+// Hiding the main window (close with "Keep running" on). On macOS, hiding a
+// full screen window leaves a black screen, so it leaves full screen first.
+// The page stays alive while hidden, so its autosave goes on as usual.
 
 import type { BrowserWindow } from 'electron';
-import { IPC } from '../../shared/ipc/channels';
 
 export function hideMainWindow(win: BrowserWindow, platform: NodeJS.Platform): void {
-  if (platform !== 'darwin') {
-    win.hide();
-    return;
-  }
-  // The page answers on the flush channel; nothing waits for it here.
-  if (!win.webContents.isDestroyed()) win.webContents.send(IPC.STUDIO_FLUSH_REQUEST);
-  if (!win.isFullScreen()) {
+  if (platform !== 'darwin' || !win.isFullScreen()) {
     win.hide();
     return;
   }

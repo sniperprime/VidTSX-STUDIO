@@ -227,10 +227,22 @@ for (const mode of ['closed', 'hidden'] as const) {
       const file = join(profile, 'studio', 'projects', id, 'project.json');
       const tracks = () => (JSON.parse(readFileSync(file, 'utf8')) as { timeline: { tracks: unknown[] } }).timeline.tracks.length;
       const before = tracks();
-      await page.getByRole('button', { name: /add track/i }).filter({ visible: true }).first().click();
-      await page.getByRole('menuitem', { name: /video/i }).click();
+      const addTrack = async (on: Page) => {
+        await on.getByRole('button', { name: /add track/i }).filter({ visible: true }).first().click();
+        await on.getByRole('menuitem', { name: /video/i }).click();
+      };
+      await addTrack(page);
       await closeWindow(app);
       await expect.poll(tracks, { timeout: 10_000 }).toBe(before + 1);
+      if (mode === 'closed') return;
+
+      // The same page comes back and is used again: it must go on saving.
+      await clickDock(app);
+      const again = await shown(app);
+      await expect(again.getByText('Saved', { exact: true }).filter({ visible: true })).toBeVisible();
+      await addTrack(again);
+      await expect.poll(tracks, { timeout: 10_000 }).toBe(before + 2);
+      await expect(again.getByText('Saved', { exact: true }).filter({ visible: true })).toBeVisible();
     });
   });
 }
