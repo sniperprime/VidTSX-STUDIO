@@ -99,7 +99,7 @@ test('Settings leaves out what only Windows has and switches off the encoder dow
   await withApp(async (_app, page) => {
     await openSettings(page);
     await expect(on(page, '[data-background-settings="ready"]')).toBeVisible();
-    await expect(page.getByLabel('Keep running in the tray when I close the window')).toBeVisible();
+    await expect(page.getByLabel('Keep running in the menu bar when I close the window')).toBeVisible();
     await expect(page.getByLabel('Start with Windows')).toHaveCount(0);
     await expect(page.getByLabel('Start minimized')).toHaveCount(0);
 

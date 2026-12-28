@@ -20,6 +20,9 @@ export default Shot;
 
 interface TrayModel { tooltip: string; entries: Array<{ kind: string; id?: string; label?: string }> }
 
+/** The setting's name; macOS has a menu bar where Windows has a tray. */
+const KEEP = process.platform === 'darwin' ? 'Keep running in the menu bar' : 'Keep running in the tray';
+
 const trayModel = (app: ElectronApplication) =>
   app.evaluate(() => (globalThis as unknown as { __vidtsxTray: { model(): TrayModel | null } }).__vidtsxTray.model());
 const trayNotices = (app: ElectronApplication) =>
@@ -126,7 +129,7 @@ test('setting on: close hides to the tray, the render finishes, tray menu, one n
 
     // Turn it on in Settings by keyboard; the checkbox has its label.
     await page.getByTitle('Settings').filter({ visible: true }).first().click();
-    const toggle = page.getByLabel('Keep running in the tray when I close the window');
+    const toggle = page.getByLabel(`${KEEP} when I close the window`);
     await expect(toggle).not.toBeChecked();
     await toggle.focus();
     await page.keyboard.press('Space');
@@ -135,7 +138,7 @@ test('setting on: close hides to the tray, the render finishes, tray menu, one n
     await expect.poll(async () => (await callApi<{ settings: { closeToTray: boolean } }>(page, 'backgroundSettingsGet')).settings.closeToTray).toBe(true);
     // A bad value from a caller is refused with a plain message and never saved.
     const bad = await callApi<{ success: boolean; error?: string }>(page, 'backgroundSettingsSet', { closeToTray: 'yes' });
-    expect(bad).toMatchObject({ success: false, error: 'Keep running in the tray must be on or off.' });
+    expect(bad).toMatchObject({ success: false, error: `${KEEP} must be on or off.` });
     await page.keyboard.press('Escape');
 
     await expect.poll(() => trayModel(app)).not.toBeNull();
