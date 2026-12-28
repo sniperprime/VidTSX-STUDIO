@@ -10,6 +10,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { mainWindow, closeApp, callApi, ROOT } from './helpers/app';
 
+// macOS hides these settings (e2e/mac-capabilities.spec.ts checks that).
+test.skip(process.platform === 'darwin', 'Start with Windows');
+
 const AUTOSTART = '--vidtsx-autostart';
 
 function start(profile: string, extra: string[] = []): Promise<ElectronApplication> {
