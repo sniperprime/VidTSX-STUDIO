@@ -30,7 +30,7 @@ import { registerSourceRunIdentity } from './services/app-identity';
 import { initUpdater } from './services/updater/updater-service';
 import { getMainWindow, sendToMainWindow, setMainWindow } from './services/main-window';
 import { gracefulShutdown } from './services/shutdown';
-import { closeDecision, closeHeldByQuitQuestion, initBackground, installCloseToTray, installQuitQuestion, prepareStart, showWindowAtStart, showWindowForUserStart } from './services/background';
+import { closeDecision, closeHeldByQuitQuestion, initBackground, installCloseToTray, installQuitQuestion, isQuitting, prepareStart, showWindowAtStart, showWindowForUserStart } from './services/background';
 import {
   hasPendingPackage,
   packageFromArgv,
@@ -94,8 +94,17 @@ export function handleSecondInstance(argv: string[]): void {
 /** macOS hands file-association opens here rather than on argv. */
 export function handleOpenFile(filePath: string): void {
   const kind = packageKindFor(filePath);
-  if (kind) queuePackageOpen({ kind, filePath });
+  if (!kind) return;
+  queuePackageOpen({ kind, filePath });
+  if (!isQuitting()) showWindowForUserStart(mainWindowMade);
 }
+
+/** Dock icon clicked (macOS): show the window, or make it again if it is gone. */
+export function handleActivate(): void {
+  if (!isQuitting()) showWindowForUserStart(mainWindowMade);
+}
+
+export { isQuitting };
 
 export function createMainWindow(): BrowserWindow {
   const isMac = process.platform === 'darwin';

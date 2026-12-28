@@ -1,5 +1,5 @@
 import { mkdirSync } from 'fs';
-import { app, BrowserWindow, Menu } from 'electron';
+import { app, Menu } from 'electron';
 import { initCrashReporting } from './services/crash-reporting';
 import { registerProcessCrashLogging } from './services/process-crash-logging';
 import { showSplash, type SplashHandle } from './splash-window';
@@ -118,14 +118,14 @@ app.on('will-quit', (event) => {
   void appMain.shutdownApp().finally(() => app.quit());
 });
 
+// macOS stays running without a window, except when a quit is under way: the
+// save-before-close guard stops that quit once, so it is asked for again here.
 app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') {
+  if (process.platform !== 'darwin' || appMain?.isQuitting()) {
     app.quit();
   }
 });
 
 app.on('activate', () => {
-  if (BrowserWindow.getAllWindows().length === 0) {
-    void withAppMain((m) => m.createMainWindow());
-  }
+  void withAppMain((m) => m.handleActivate());
 });
