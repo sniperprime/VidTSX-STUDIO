@@ -2,11 +2,12 @@
 
 import { app, Menu, nativeImage, Tray, type MenuItemConstructorOptions } from 'electron';
 import path from 'path';
+import { trayClickOpensWindow, trayIconFile } from '../../platform/tray-icon';
 import type { TrayHandle } from './tray-controller';
 import type { TrayAction, TrayModel } from './tray-menu-model';
 
 function trayIconPath(): string {
-  const file = process.platform === 'win32' ? 'icon.ico' : 'icon.png';
+  const file = trayIconFile(process.platform);
   return app.isPackaged ? path.join(process.resourcesPath, file) : path.join(app.getAppPath(), 'resources', file);
 }
 
@@ -15,9 +16,10 @@ export function makeElectronTray(onOpen: () => void): TrayHandle {
   const iconPath = trayIconPath();
   const image = nativeImage.createFromPath(iconPath);
   if (image.isEmpty()) throw new Error(`The tray icon image could not be loaded from ${iconPath}`);
+  if (process.platform === 'darwin') image.setTemplateImage(true);
   const tray = new Tray(image);
   // A left click opens the window; the menu is on the right click (Windows convention).
-  tray.on('click', onOpen);
+  if (trayClickOpensWindow(process.platform)) tray.on('click', onOpen);
   return {
     show(model: TrayModel, onAction: (action: TrayAction) => void) {
       const items: MenuItemConstructorOptions[] = model.entries.map((entry) => {
