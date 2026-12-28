@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createTrayNotice } from './tray-notice';
+import { createTrayNotice, stillRunningNotice } from './tray-notice';
 
 function setup(opts: { shown?: boolean; notify?: () => boolean; flagThrows?: boolean } = {}) {
   let shown = opts.shown ?? false;
@@ -48,5 +48,12 @@ describe('tray notice', () => {
     expect(t.show()).toBe(false);
     expect(t.notify).not.toHaveBeenCalled();
     expect(t.log.error).toHaveBeenCalled();
+  });
+});
+
+describe('stillRunningNotice', () => {
+  it('points at the clock on Windows and at the menu bar on a Mac', () => {
+    expect(stillRunningNotice('win32').body).toBe('Renders keep going. Open or quit the app from its icon near the clock.');
+    expect(stillRunningNotice('darwin').body).toBe('Renders keep going. Open or quit the app from its icon in the menu bar.');
   });
 });

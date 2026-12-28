@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@shared/components';
 import { useRenderQueueLimits, type LimitsField } from '../../../hooks/useRenderQueueLimits';
+import { forPlatform } from '@shared/platform-words';
 
 function LimitInput({
   id,
@@ -106,7 +107,7 @@ export function RenderQueueLimitsRow() {
       <LimitInput
         id="render-queue-cores-free"
         label="Cores to leave free"
-        hint={`Renders never use these cores, so the PC stays usable (this PC has ${limits.totalCores}). Renders also run at low priority.`}
+        hint={`Renders never use these cores, so the ${forPlatform('PC', 'Mac')} stays usable (this ${forPlatform('PC', 'Mac')} has ${limits.totalCores}). Renders also run at low priority.`}
         value={limits.coresFree}
         busy={saving}
         invalid={refused === 'coresFree' && saveError !== null}

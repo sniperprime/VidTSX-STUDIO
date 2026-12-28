@@ -3,6 +3,8 @@
 // free. Checked here, in the main process, before anything is saved: a bad
 // value gets a plain message and the old value stays.
 
+import { forPlatform } from '../../../shared/platform-words';
+
 export interface QueueLimits {
   /** Heavy renders running at once (default 1). */
   heavyAtOnce: number;
@@ -55,7 +57,7 @@ export function checkLimitsChange(current: QueueLimits, change: unknown, totalCo
     const n = wholeNumber(raw.coresFree);
     const max = Math.max(0, totalCores - 1);
     if (n === null || n < 0 || n > max) {
-      return { ok: false, error: `Cores to leave free must be a whole number from 0 to ${max} (this PC has ${totalCores}).` };
+      return { ok: false, error: `Cores to leave free must be a whole number from 0 to ${max} (this ${forPlatform('PC', 'Mac', process.platform)} has ${totalCores}).` };
     }
     next.coresFree = n;
   }

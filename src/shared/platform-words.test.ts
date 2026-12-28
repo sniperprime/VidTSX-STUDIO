@@ -1,7 +1,17 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { keyHint } from './platform-words';
+import { forPlatform, keyHint } from './platform-words';
 
 afterEach(() => vi.unstubAllGlobals());
+
+describe('forPlatform', () => {
+  it.each(['darwin', 'MacIntel'])('gives the Mac words on %s', (platform) => {
+    expect(forPlatform('tray', 'menu bar', platform)).toBe('menu bar');
+  });
+
+  it.each(['win32', 'Win32', 'linux', ''])('keeps the text on "%s"', (platform) => {
+    expect(forPlatform('tray', 'menu bar', platform)).toBe('tray');
+  });
+});
 
 describe('keyHint', () => {
   it.each(['darwin', 'MacIntel'])('names the Mac key on %s', (platform) => {

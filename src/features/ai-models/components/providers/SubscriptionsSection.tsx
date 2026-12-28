@@ -1,6 +1,7 @@
 import { Panel } from '@shared/components';
 import type { LlmProviderConfig } from '@shared/ipc/types';
 import { useCapability } from '@shared/hooks/useCapabilities';
+import { forPlatform } from '@shared/platform-words';
 import { useImageCliStatus } from '../../hooks/useImageCliStatus';
 import type { LlmProvidersApi } from '../../hooks/useProviderKeyDrafts';
 import { CliSubscriptionRow, type CliSubscriptionCopy } from './CliSubscriptionRow';
@@ -51,7 +52,10 @@ const CODEX_CLI_COPY: CliSubscriptionCopy = {
   ),
   install: <>Generate with GPT Image 2 on a ChatGPT Plus / Pro / Business plan — no API key. Install the Codex CLI to start.</>,
   steps: [
-    'Open PowerShell and run the install command below (needs Node.js).',
+    forPlatform(
+      'Open PowerShell and run the install command below (needs Node.js).',
+      'Open Terminal and run the install command below (needs Node.js).',
+    ),
     <>
       Run <code className="text-text-primary">codex login</code> and sign in with the account that holds your ChatGPT
       plan.

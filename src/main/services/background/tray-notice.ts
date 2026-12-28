@@ -1,7 +1,19 @@
 // The "still running in the tray" notice (T24): shown on the first close to
 // the tray, never again on this profile. The notifier is injected for tests.
 
+import { forPlatform } from '../../../shared/platform-words';
 import { shouldShowTrayNotice } from './close-decision';
+
+export function stillRunningNotice(platform: NodeJS.Platform): { title: string; body: string } {
+  return {
+    title: 'VidTSX Studio is still running',
+    body: forPlatform(
+      'Renders keep going. Open or quit the app from its icon near the clock.',
+      'Renders keep going. Open or quit the app from its icon in the menu bar.',
+      platform,
+    ),
+  };
+}
 
 export interface TrayNoticeDeps {
   flag: { shown(): boolean; markShown(): void };

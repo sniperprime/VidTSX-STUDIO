@@ -4,6 +4,7 @@ import type { LibrarySwitchMode } from '@shared/types/library-folder';
 import { useFolderCheck } from '../../hooks/useFolderCheck';
 import { adviceFor, type FolderChoice } from '../../services/library-folder-text';
 import { DialogButtons, DialogProblem, DialogText } from './FolderDialogShell';
+import { forPlatform } from '@shared/platform-words';
 
 /** Choose a folder, read what will happen, and start. */
 export function ChooseFolderStep({ defaultRoot, toDefault, error, onStart, onClose }: {
@@ -47,7 +48,7 @@ export function ChooseFolderStep({ defaultRoot, toDefault, error, onStart, onClo
               id="library-folder-path"
               size="md"
               className="min-w-0 flex-1"
-              placeholder="D:\My library"
+              placeholder={forPlatform('D:\\My library', '/Volumes/Media/My library')}
               spellCheck={false}
               value={typed}
               onChange={(e) => setTyped(e.target.value)}

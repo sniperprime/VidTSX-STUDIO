@@ -63,11 +63,19 @@ describe('classifySdCliFailure', () => {
     const failure = classifySdCliFailure(
       null,
       'sd-cli process error: spawn D:\\app\\resources\\binaries\\sd-cli.exe ENOENT',
+      'win32',
     );
     expect(failure.code).toBe('missing-dll');
     expect(failure.message).toBe(
       "sd-cli couldn't start — its binary or DLLs are missing or mismatched.",
     );
+  });
+
+  it('says it plainly on a Mac, with no Windows advice', () => {
+    expect(classifySdCliFailure(null, 'sd-cli process error: ENOENT', 'darwin')).toEqual({
+      code: 'missing-dll',
+      message: 'The local image engine could not start on this Mac.',
+    });
   });
 
   it('classifies a missing-DLL message as missing-dll', () => {

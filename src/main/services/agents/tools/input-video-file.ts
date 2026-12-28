@@ -12,6 +12,7 @@ import { probeVideo } from '../../frame-extractor';
 import type { AgentToolDef, AgentToolResult } from './types';
 import { toolText } from './types';
 import { importLibraryInput } from './port-media';
+import { forPlatform } from '../../../../shared/platform-words';
 
 const VIDEO_EXTS = new Set(['.mp4', '.mov', '.webm', '.mkv', '.m4v']);
 
@@ -52,7 +53,7 @@ export const inputVideoFileTool: AgentToolDef<InputVideoFileArgs> = {
     inputs: [],
     outputs: [{ id: 'video', label: 'Video', dataType: 'video', from: 'artifact' }],
     configSchema: [
-      { kind: 'text', key: 'filePath', label: 'Video file (absolute path)', placeholder: 'C:\\…\\clip.mp4' },
+      { kind: 'text', key: 'filePath', label: 'Video file (absolute path)', placeholder: forPlatform('C:\\…\\clip.mp4', '/Volumes/…/clip.mp4', process.platform) },
       { kind: 'text', key: 'entryId', label: 'Or a Video Studio entry id', placeholder: 'optional' },
     ],
     defaultConfig: { filePath: '', entryId: '' },

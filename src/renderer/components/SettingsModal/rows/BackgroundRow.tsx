@@ -1,6 +1,7 @@
 import { useId, type ReactNode } from 'react';
 import { Button, CapabilityNote } from '@shared/components';
 import { useCapability } from '@shared/hooks/useCapabilities';
+import { forPlatform } from '@shared/platform-words';
 import { useBackgroundSettings } from '../../../hooks/useBackgroundSettings';
 
 const BACKGROUND_ERROR_ID = 'background-settings-error';
@@ -68,8 +69,11 @@ export function BackgroundRow() {
     <div className="bg-app-base rounded-[10px] p-3 border border-border flex flex-col gap-3" data-background-settings="ready">
       <Toggle
         id="background-close-to-tray"
-        label="Keep running in the tray when I close the window"
-        hint="Renders carry on after you close the window. Open or quit the app from its icon in the tray, by the clock."
+        label={forPlatform('Keep running in the tray when I close the window', 'Keep running in the menu bar when I close the window')}
+        hint={forPlatform(
+          'Renders carry on after you close the window. Open or quit the app from its icon in the tray, by the clock.',
+          'Renders carry on, and you can open or quit the app from its icon in the menu bar.',
+        )}
         checked={settings.closeToTray}
         busy={saving}
         invalid={saveError !== null}

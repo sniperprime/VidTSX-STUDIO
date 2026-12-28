@@ -97,7 +97,7 @@ export function checkDisk(freeBytes: number, entry: Pick<AiRuntimeCatalogueEntry
 
 export function checkPlatform(platform: NodeJS.Platform = process.platform): AiRuntimePreflightIssue | null {
   if (platform === 'win32') return null;
-  return { code: 'unsupported-platform', message: 'The AI runtime is Windows-only in this release.' };
+  return { code: 'unsupported-platform', message: 'The AI runtime is not available on this computer yet.' };
 }
 
 /**

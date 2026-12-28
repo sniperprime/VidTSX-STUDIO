@@ -1,6 +1,7 @@
 // Why a library copy or switch failed, in words the user can act on.
 
 import { UserError } from '../../../shared/errors';
+import { forPlatform } from '../../../shared/platform-words';
 
 /** Its message is already plain text for the screen. */
 export class LibraryCopyError extends UserError {
@@ -10,10 +11,16 @@ export class LibraryCopyError extends UserError {
   }
 }
 
+const REFUSED = forPlatform(
+  "Windows didn't allow the Studio to read or write a file. Check the folder, then continue.",
+  "macOS didn't allow the Studio to read or write a file. Check the folder, then continue.",
+  process.platform,
+);
+
 const BY_CODE: Record<string, string> = {
   ENOSPC: 'The drive is full. Free some space, then continue.',
-  EACCES: "Windows didn't allow the Studio to read or write a file. Check the folder, then continue.",
-  EPERM: "Windows didn't allow the Studio to read or write a file. Check the folder, then continue.",
+  EACCES: REFUSED,
+  EPERM: REFUSED,
   EBUSY: 'A file is open in another app. Close it, then continue.',
   ENOENT: "A folder can't be found. Check that both drives are connected, then continue.",
   ENODEV: "A drive isn't connected. Connect it, then continue.",

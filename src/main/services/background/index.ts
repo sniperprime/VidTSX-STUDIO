@@ -12,7 +12,7 @@ import { electronLoginItem } from './electron-login-item';
 import { startedByWindows, startsHidden } from './start-rules';
 import { closeAsksFirst, decideClose, type CloseDecision } from './close-decision';
 import { hideMainWindow } from '../../platform/hide-window';
-import { createTrayNotice } from './tray-notice';
+import { createTrayNotice, stillRunningNotice } from './tray-notice';
 import { createTrayController, type QueueSnapshot, type TrayController } from './tray-controller';
 import { makeElectronTray } from './electron-tray';
 import type { TrayAction, TrayUpdate } from './tray-menu-model';
@@ -152,10 +152,7 @@ const showTrayNoticeOnce = createTrayNotice({
   flag: trayNoticeFlag,
   notify: () => {
     if (!Notification.isSupported()) return false;
-    const notice = new Notification({
-      title: 'VidTSX Studio is still running',
-      body: 'Renders keep going. Open or quit the app from its icon near the clock.',
-    });
+    const notice = new Notification(stillRunningNotice(process.platform));
     notice.on('click', showMainWindow);
     notice.show();
     noticesShown += 1;

@@ -25,7 +25,8 @@ describe('background settings rules', () => {
 
   it('refuses a non-boolean, an unknown field, an empty change and a non-object', () => {
     const current = DEFAULT_BACKGROUND_SETTINGS;
-    expect(checkBackgroundChange(current, { closeToTray: 'yes' })).toEqual({ ok: false, error: 'Keep running in the tray must be on or off.' });
+    expect(checkBackgroundChange(current, { closeToTray: 'yes' }, 'win32')).toEqual({ ok: false, error: 'Keep running in the tray must be on or off.' });
+    expect(checkBackgroundChange(current, { closeToTray: 'yes' }, 'darwin')).toEqual({ ok: false, error: 'Keep running in the menu bar must be on or off.' });
     expect(checkBackgroundChange(current, { closeToTray: true, debug: true })).toMatchObject({ ok: false, error: 'That background setting does not exist.' });
     expect(checkBackgroundChange(current, {})).toMatchObject({ ok: false });
     expect(checkBackgroundChange(current, null)).toMatchObject({ ok: false });

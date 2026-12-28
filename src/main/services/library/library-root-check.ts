@@ -8,6 +8,7 @@ import type { LibraryFolderCheck, LibraryFolderKind } from '../../../shared/type
 import { isFolder } from './library-dir';
 import { listLibrary } from './library-listing';
 import { plainCopyError } from './library-copy-errors';
+import { forPlatform } from '../../../shared/platform-words';
 
 /** Any one of these makes a folder a library. */
 const LIBRARY_SIGNS = ['.vidtsx/index.json', 'brands', 'presets', 'packs'];
@@ -70,7 +71,8 @@ export function cleanFolderPath(input: string): { path: string } | { problem: st
   const trimmed = input.trim().replace(/^"(.*)"$/, '$1');
   // On Windows `\\folder` counts as absolute, but names no drive.
   if (!path.isAbsolute(trimmed) || (process.platform === 'win32' && path.parse(trimmed).root.length < 3)) {
-    return { problem: 'Type the full path of a folder, such as D:\\My library.' };
+    const example = forPlatform('D:\\My library', '/Volumes/Media/My library', process.platform);
+    return { problem: `Type the full path of a folder, such as ${example}.` };
   }
   if (trimmed.length > MAX_PATH_LENGTH) return { problem: 'That path is too long. Choose a shorter one.' };
   const resolved = path.resolve(trimmed);

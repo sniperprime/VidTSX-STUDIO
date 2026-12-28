@@ -109,6 +109,18 @@ function matchesAny(output: string, patterns: RegExp[]): boolean {
   return patterns.some((p) => p.test(output));
 }
 
+/** The engine or one of its files is missing. */
+function missingEngine(platform: NodeJS.Platform): SdCliFailure {
+  if (platform === 'darwin') {
+    return { code: 'missing-dll', message: 'The local image engine could not start on this Mac.' };
+  }
+  return {
+    code: 'missing-dll',
+    message: "sd-cli couldn't start — its binary or DLLs are missing or mismatched.",
+    hint: 'Use "Set up" on the AI page\'s Image tab to reinstall the engine. If it keeps failing, install the Visual C++ Redistributable 2015-2022 from https://aka.ms/vs/17/release/vc_redist.x64.exe and try again.',
+  };
+}
+
 /**
  * Classify an sd-cli failure from its exit code and combined stdout/stderr.
  * Output-based signatures win over exit-code heuristics; a null exit code
@@ -117,13 +129,10 @@ function matchesAny(output: string, patterns: RegExp[]): boolean {
 export function classifySdCliFailure(
   exitCode: number | null,
   output: string,
+  platform: NodeJS.Platform = process.platform,
 ): SdCliFailure {
   if (matchesAny(output, MISSING_DLL_PATTERNS)) {
-    return {
-      code: 'missing-dll',
-      message: "sd-cli couldn't start — its binary or DLLs are missing or mismatched.",
-      hint: 'Use "Set up" on the AI page\'s Image tab to reinstall the engine. If it keeps failing, install the Visual C++ Redistributable 2015-2022 from https://aka.ms/vs/17/release/vc_redist.x64.exe and try again.',
-    };
+    return missingEngine(platform);
   }
 
   if (matchesAny(output, OUT_OF_MEMORY_PATTERNS)) {
@@ -157,11 +166,7 @@ export function classifySdCliFailure(
   }
 
   if (exitCode !== null && DLL_EXIT_CODES.has(exitCode)) {
-    return {
-      code: 'missing-dll',
-      message: "sd-cli couldn't start — its binary or DLLs are missing or mismatched.",
-      hint: 'Use "Set up" on the AI page\'s Image tab to reinstall the engine. If it keeps failing, install the Visual C++ Redistributable 2015-2022 from https://aka.ms/vs/17/release/vc_redist.x64.exe and try again.',
-    };
+    return missingEngine(platform);
   }
 
   if (exitCode === null) {

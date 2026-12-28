@@ -25,6 +25,7 @@ import { hasCudaDevice, listSdCliDevices } from './sdcli-devices';
 import { isRunning as isImageGenerationRunning } from '../../local-image-engine/sd-cli-runner';
 import { isVideoRunning as isVideoGenerationRunning } from '../../local-video-engine/video-cli-runner';
 import { logEngine } from '../../logging/log-engine';
+import { forPlatform } from '../../shared/platform-words';
 
 const log = logEngine.createLogger('SdCliInstall');
 
@@ -71,7 +72,11 @@ export function installSdCli(override?: SdCliBuildId | null): Promise<void> {
 
 async function doInstall(override: SdCliBuildId | null): Promise<void> {
   if (process.platform !== 'win32') {
-    throw new Error('In-app sd-cli install currently supports Windows only. On macOS/Linux, build stable-diffusion.cpp from source.');
+    throw new Error(forPlatform(
+      'In-app sd-cli install currently supports Windows only. On macOS/Linux, build stable-diffusion.cpp from source.',
+      'Installing the image engine is not available on Mac yet.',
+      process.platform,
+    ));
   }
   // A running generation holds the exe and its DLLs open: an install would remove the unlocked
   // files, stop at the locked ones and leave half an engine (X23). So it refuses here, before

@@ -19,9 +19,10 @@ import { LibraryFolderMissingError } from '../services/library/library-dir';
 import { getLibraryRoot } from '../services/library/library-paths';
 import { createLibraryFolder } from '../services/library/library-root-check';
 import { showOpenDialogForSender } from '../utils/open-dialog';
+import { forPlatform } from '../../shared/platform-words';
 
 const log = logEngine.createLogger('LibraryFolder');
-const BAD_PATH = 'Type the full path of a folder, such as D:\\My library.';
+const BAD_PATH = `Type the full path of a folder, such as ${forPlatform('D:\\My library', '/Volumes/Media/My library', process.platform)}.`;
 
 /** A refusal is the user's answer; anything else is logged and said plainly. */
 function failure(err: unknown, fallback: string): { success: false; error: string } {

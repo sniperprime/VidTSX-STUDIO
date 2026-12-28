@@ -110,7 +110,7 @@ export async function downloadWhisperBinary(onProgress?: ProgressCallback): Prom
   await fs.mkdir(whisperDir, { recursive: true });
 
   if (process.platform !== 'win32') {
-    throw new Error('Binary download currently only supports Windows. For macOS/Linux, please build whisper.cpp from source.');
+    throw new Error('Installing whisper.cpp is not available on this computer yet.');
   }
 
   const zipPath = path.join(whisperDir, 'whisper-bin-x64.zip');

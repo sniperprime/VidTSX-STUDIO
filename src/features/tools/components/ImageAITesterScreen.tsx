@@ -2,6 +2,8 @@ import { useState, useCallback, useMemo } from 'react';
 import { Button, ErrorBanner, ProgressBar } from '@shared/components';
 import { NativeSelect } from '@renderer/components/NativeSelect';
 import { useImageAITester } from '../hooks/useImageAITester';
+import { useCapability } from '@shared/hooks/useCapabilities';
+import { forPlatform } from '@shared/platform-words';
 import { keyHint } from '@shared/platform-words';
 
 // ─── Icons ────────────────────────────────────────────────────────────
@@ -39,6 +41,7 @@ export function ImageAITesterScreen({ onBack }: { onBack: () => void }) {
     generate,
     cancel,
   } = useImageAITester();
+  const engineGate = useCapability('sdCli');
 
   const selectedModel = models.find((m) => m.id === selectedModelId);
   const defaults = selectedModel?.defaults;
@@ -131,7 +134,7 @@ export function ImageAITesterScreen({ onBack }: { onBack: () => void }) {
         ) : !sdCliInstalled ? (
           <div className="bg-app-surface rounded-[8px] p-4 border border-border text-center max-w-[600px]">
             <div className="text-[12px] text-text-secondary mb-1">sd-cli binary not found</div>
-            <div className="text-[10px] text-text-dim">Ensure sd-cli.exe is in resources/binaries/.</div>
+            <div className="text-[10px] text-text-dim">{forPlatform('Ensure sd-cli.exe is in resources/binaries/.', engineGate.reason ?? '')}</div>
           </div>
         ) : models.length === 0 ? (
           <div className="bg-app-surface rounded-[8px] p-4 border border-border text-center max-w-[600px]">

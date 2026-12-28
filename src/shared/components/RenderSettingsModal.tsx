@@ -9,6 +9,7 @@ import {
   type RenderQualityLevel,
   type ResolutionPresetId,
 } from '@shared/render-presets';
+import { isMac, pagePlatform } from '../platform-words';
 
 export interface RenderSettings {
   codec: RenderCodec;
@@ -69,7 +70,9 @@ const CPU_USAGE_OPTIONS: { value: string; label: string; hint: string; concurren
 export const GPU_BACKEND_OPTIONS: { value: RenderGpuBackend; label: string; hint: string }[] = [
   { value: 'auto',        label: 'Auto (default)',      hint: 'GPU when this machine draws WebGL on one, software otherwise (checked once per app run)' },
   { value: 'swangle',     label: 'Software',            hint: 'Safe everywhere \u2014 slowest for WebGL/3D scenes' },
-  { value: 'angle',       label: 'ANGLE (Direct3D 11)', hint: 'GPU via D3D11 \u2014 best Windows compatibility' },
+  isMac(pagePlatform())
+    ? { value: 'angle', label: 'ANGLE (Metal)', hint: 'GPU via Metal' }
+    : { value: 'angle',       label: 'ANGLE (Direct3D 11)', hint: 'GPU via D3D11 \u2014 best Windows compatibility' },
   { value: 'angle-egl',   label: 'ANGLE (EGL)',         hint: 'GPU via ANGLE/EGL \u2014 alternative ANGLE backend' },
   { value: 'egl',         label: 'EGL',                 hint: 'GPU via native EGL \u2014 Linux/embedded GPUs' },
   { value: 'vulkan',      label: 'Vulkan',              hint: 'GPU via Vulkan \u2014 newest, often fastest, may crash on older drivers' },

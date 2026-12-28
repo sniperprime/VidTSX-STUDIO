@@ -101,7 +101,7 @@ export function installFfmpegFull(): Promise<void> {
 
 async function doInstall(): Promise<void> {
   if (process.platform !== FFMPEG_FULL_CATALOGUE.platform) {
-    throw new Error('The GPU proxy encoder download is Windows-only for now.');
+    throw new Error('The graphics card encoder download is not available on this computer yet.');
   }
   const dir = getFfmpegFullDir();
   await fs.mkdir(dir, { recursive: true });

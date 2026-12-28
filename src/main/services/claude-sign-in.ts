@@ -82,7 +82,7 @@ export type ClaudeSignInResult = { success: true } | { success: false; error: st
 export async function launchClaudeSignIn(loc: ClaudeExeLocation): Promise<ClaudeSignInResult> {
   const exePath = resolveBundledClaudeExe(loc);
   if (!exePath) {
-    return { success: false, error: 'In-app sign-in is Windows-only for now. Run `claude auth login` in a terminal.' };
+    return { success: false, error: 'In-app sign-in is not available on this computer yet. Run `claude auth login` in a terminal.' };
   }
   if (!fs.existsSync(exePath)) {
     log.warn('Bundled Claude Code is missing', { exePath });
