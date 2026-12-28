@@ -1,6 +1,7 @@
 export const IPC = {
   // App operations
   APP_GET_INFO: 'app:get-info',
+  APP_GET_CAPABILITIES: 'app:get-capabilities',
   APP_OPEN_EXTERNAL: 'app:open-external',
   APP_GET_IS_DEV: 'app:get-is-dev',
   APP_PENDING_PACKAGE_KIND: 'app:package:pending-kind',

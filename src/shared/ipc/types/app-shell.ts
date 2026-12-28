@@ -9,6 +9,21 @@ export interface AppGetInfoResponse {
   fullScreen: boolean;
 }
 
+/** Features that may be missing on a platform. */
+export type CapabilityId =
+  | 'whisper' | 'sdCli' | 'aiRuntime' | 'ffmpegFull'
+  | 'codexCli' | 'agyCli' | 'claudeSignIn' | 'startAtLogin' | 'autoUpdate';
+
+export interface Capability {
+  available: boolean;
+  /** One sentence for the user; set when not available. */
+  reason?: string;
+}
+
+export type AppGetCapabilitiesResponse =
+  | { success: true; platform: string; arch: string; capabilities: Record<CapabilityId, Capability> }
+  | { success: false; error: string };
+
 /** Pushed on macOS when the window enters or leaves full screen. */
 export interface AppFullScreenChangedEvent {
   fullScreen: boolean;

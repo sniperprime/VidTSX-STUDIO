@@ -2,6 +2,7 @@ import { ipcRenderer, type IpcRendererEvent } from 'electron';
 import { IPC } from '../../shared/ipc/channels';
 import type {
   AppFullScreenChangedEvent,
+  AppGetCapabilitiesResponse,
   AppGetInfoResponse,
   AppGetIsDevResponse,
   AppOpenExternalRequest,
@@ -27,6 +28,8 @@ export const appShellApi = {
   // App operations
   appGetInfo: (): Promise<AppGetInfoResponse> =>
     ipcRenderer.invoke(IPC.APP_GET_INFO),
+  appGetCapabilities: (): Promise<AppGetCapabilitiesResponse> =>
+    ipcRenderer.invoke(IPC.APP_GET_CAPABILITIES),
   appOpenExternal: (data: AppOpenExternalRequest): Promise<AppOpenExternalResponse> =>
     ipcRenderer.invoke(IPC.APP_OPEN_EXTERNAL, data),
   appGetIsDev: (): Promise<AppGetIsDevResponse> =>
