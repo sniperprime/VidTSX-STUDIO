@@ -247,6 +247,25 @@ for (const mode of ['closed', 'hidden'] as const) {
   });
 }
 
+// Takes the screen for a few seconds, as the full screen case in mac-window.spec.ts does.
+test('closing from full screen with Keep running hides an ordinary window', async () => {
+  test.setTimeout(300_000);
+  await withApp(async (app, page) => {
+    await keepRunning(page);
+    const fullScreen = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => !w.isDestroyed() && w.webContents.getURL().includes('renderer/index.html'))?.isFullScreen() ?? null);
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('renderer/index.html'))?.setFullScreen(true));
+    // The title bar goes once macOS has finished the change.
+    await expect(page.getByTestId('title-bar')).toHaveCount(0, { timeout: 30_000 });
+    await closeWindow(app);
+    await expect.poll(() => windowState(app), { timeout: 30_000 }).toBe('hidden');
+    expect(await fullScreen()).toBe(false);
+    await clickDock(app);
+    const again = await shown(app);
+    expect(await fullScreen()).toBe(false);
+    await expect(again.getByTestId('title-bar')).toBeVisible();
+  });
+});
+
 test('Settings chosen from the menu with the window closed opens the window on Settings', async () => {
   test.setTimeout(300_000);
   await withApp(async (app) => {
