@@ -81,10 +81,13 @@ async function shown(app: ElectronApplication): Promise<Page> {
   return page;
 }
 
-async function withApp(run: (app: ElectronApplication, page: Page, profile: string) => Promise<void>): Promise<void> {
+async function withApp(
+  run: (app: ElectronApplication, page: Page, profile: string) => Promise<void>,
+  env: Record<string, string> = {},
+): Promise<void> {
   const profile = mkdtempSync(join(tmpdir(), 'vidtsx-mac-life-'));
   // No canned answer: the question is answered (or counted) through the dialog.
-  const app = await launch(profile, { VIDTSX_E2E_QUIT_ANSWER: '' });
+  const app = await launch(profile, { VIDTSX_E2E_QUIT_ANSWER: '', ...env });
   processes.set(app, app.process());
   try {
     await answerQuitQuestion(app, 1);
@@ -124,6 +127,21 @@ async function keepRunning(page: Page): Promise<void> {
   const res = await callApi<{ success: boolean; error?: string }>(page, 'backgroundSettingsSet', { closeToTray: true });
   expect(res.success, res.error).toBe(true);
 }
+
+/** The menu of the menu bar icon; null while there is no icon (also when its image failed to load). */
+const trayModel = (app: ElectronApplication) =>
+  app.evaluate(() => (globalThis as unknown as { __vidtsxTray?: { model(): unknown } }).__vidtsxTray?.model() ?? null);
+
+test('the menu bar icon is there only while Keep running is on', async () => {
+  await withApp(async (app, page) => {
+    expect(await trayModel(app)).toBeNull();
+    await keepRunning(page);
+    await expect.poll(() => trayModel(app)).not.toBeNull();
+    const off = await callApi<{ success: boolean }>(page, 'backgroundSettingsSet', { closeToTray: false });
+    expect(off.success).toBe(true);
+    await expect.poll(() => trayModel(app)).toBeNull();
+  }, { VIDTSX_E2E_TRAY: '1' });
+});
 
 for (const mode of ['closed', 'hidden'] as const) {
   test(`closing the window mid-render leaves it ${mode} with no question, and the Dock brings the progress back`, async () => {
