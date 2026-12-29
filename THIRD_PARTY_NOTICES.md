@@ -34,6 +34,15 @@ Used by: AI Models › local image generation. Downloaded from the official
 `leejet/stable-diffusion.cpp` release on first use; its licence `.txt` files
 are kept alongside the binaries under the app's user-data folder `sd-cli/`.
 
+## whisper.cpp (`whisper-cli`) — MIT
+
+Used by: local transcription. On Windows it is downloaded on request from the
+official `ggml-org/whisper.cpp` v1.8.3 release. For Macs,
+`scripts/mac/build-whisper.mjs` builds it from the same tag; that build is not
+part of the app yet.
+
+Copyright (c) 2023-2024 The ggml authors.
+
 ## AI runtime (background removal and image to 3D)
 
 Used by: AI › Overview › *AI Runtime*. Downloaded from `cdn.vidtsx.com` when the
