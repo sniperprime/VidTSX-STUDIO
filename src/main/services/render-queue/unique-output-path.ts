@@ -6,9 +6,10 @@ import fs from 'fs/promises';
 
 const MAX_TRIES = 1000;
 
-/** How two paths compare on Windows: one separator, any case. */
-export function pathKey(p: string): string {
-  return p.replace(/\\/g, '/').toLowerCase();
+/** How two default names compare: one separator, any case, and on a Mac one way of writing an accent. */
+export function pathKey(p: string, platform: NodeJS.Platform = process.platform): string {
+  const spelled = platform === 'darwin' ? p.normalize('NFC') : p;
+  return spelled.replace(/\\/g, '/').toLowerCase();
 }
 
 async function fileExists(p: string): Promise<boolean> {

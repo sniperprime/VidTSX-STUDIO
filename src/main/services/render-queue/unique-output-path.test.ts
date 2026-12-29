@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest';
 import fs from 'fs/promises';
 import os from 'os';
 import path from 'path';
-import { uniqueOutputPath } from './unique-output-path';
+import { pathKey, uniqueOutputPath } from './unique-output-path';
 import { defaultRenderOutputPath, safeFileStem } from '../../../shared/render-output-path';
 
 describe('uniqueOutputPath', () => {
@@ -42,5 +42,13 @@ describe('defaultRenderOutputPath', () => {
 
   it('names an id with nothing usable "render"', () => {
     expect(safeFileStem('../..')).toBe('render');
+  });
+});
+
+describe('pathKey and accents', () => {
+  it('is one name for both ways of writing an accent on a Mac only', () => {
+    const both = ['/out/Cafe\u0301.mp4', '/out/Caf\u00e9.mp4'];
+    expect(pathKey(both[0], 'darwin')).toBe(pathKey(both[1], 'darwin'));
+    expect(pathKey(both[0], 'win32')).not.toBe(pathKey(both[1], 'win32'));
   });
 });

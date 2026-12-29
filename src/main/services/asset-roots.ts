@@ -19,6 +19,7 @@ import { createHash } from 'crypto';
 import fsSync from 'fs';
 import path from 'path';
 import type { Request, Response } from 'express';
+import { pathIdentity } from '../platform/path-identity';
 
 export const ASSET_ROOT_ROUTE = '/asset-root';
 
@@ -39,7 +40,8 @@ export const ASSET_ROOT_EXTENSIONS: ReadonlySet<string> = new Set([
 const roots = new Map<string, string>();
 
 function tokenFor(dir: string): string {
-  const key = process.platform === 'win32' ? dir.toLowerCase() : dir;
+  // Unsure means two folders: folding them wrongly would serve the wrong one.
+  const key = pathIdentity(dir, { whenUnknown: 'apart' });
   return createHash('sha256').update(key).digest('hex').slice(0, 16);
 }
 

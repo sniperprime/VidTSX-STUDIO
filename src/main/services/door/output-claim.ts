@@ -1,13 +1,15 @@
 // A caller-named output path never replaces anything (T124): a file already
 // there, a job waiting or rendering into it, or another submit checking it at
 // the same moment. A free path is claimed until its job is in the queue.
+// Two spellings of one file count as one path (path-identity.ts).
 
 import fs from 'fs/promises';
-import path from 'path';
+import { pathIdentity } from '../../platform/path-identity';
 import type { DoorQueue } from './door-queue';
 
 const claimed = new Set<string>();
-const key = (p: string) => (process.platform === 'win32' ? path.resolve(p).toLowerCase() : path.resolve(p));
+// Synchronous on purpose: nothing may run between the check and the claim.
+const key = (p: string) => pathIdentity(p, { whenUnknown: 'same' });
 
 async function fileThere(full: string): Promise<boolean> {
   try {
