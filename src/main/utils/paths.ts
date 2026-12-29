@@ -24,6 +24,11 @@ export function getProjectsDir(): string {
 }
 
 /** Scratch run folders of the TSX builder; a saved build lives in its project folder. */
+/** The processes renders started, kept so the next start can end leftovers (macOS). */
+export function getRenderProcessRecordFile(): string {
+  return path.join(app.getPath('userData'), 'render-processes.json');
+}
+
 export function getTsxBuildsDir(): string {
   return path.join(app.getPath('userData'), 'tsx-builds');
 }

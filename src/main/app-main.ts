@@ -26,7 +26,8 @@ import { migrateAiUsage } from './services/ai-usage-migrate';
 import { migrateFlowsProjects } from './services/flows-projects-migrate';
 import { migrateDownloads } from './services/download-manager/download-state-migrate';
 import { initSystemMonitor } from './services/system-monitor';
-import { initDownloadEngine, restoreDownloads } from './services/download-manager';
+import { initDownloadEngine, onDownloadProgress, restoreDownloads } from './services/download-manager';
+import { keepAwake } from './services/keep-awake';
 import { registerSourceRunIdentity } from './services/app-identity';
 import { initUpdater } from './services/updater/updater-service';
 import { getMainWindow, sendToMainWindow, setMainWindow } from './services/main-window';
@@ -303,6 +304,7 @@ export async function startApp(splashHandle: SplashHandle | null, boot: BootMark
 
   // Initialize download manager engine
   initDownloadEngine({ maxConcurrent: 3 });
+  onDownloadProgress(keepAwake.download); // no idle sleep while one runs (macOS)
   await restoreDownloads();
 
   // Migrate legacy ai-usage-log.json into SQLite before the service opens the DB.

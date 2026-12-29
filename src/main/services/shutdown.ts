@@ -47,6 +47,14 @@ async function runShutdown(): Promise<void> {
     logEngine.error('Shutdown', 'Could not put running renders back to waiting', err);
   }
 
+  // A render process that outlived that wait would outlive the app (macOS).
+  try {
+    const { endLeftoverRenderProcesses } = await import('./render-queue');
+    endLeftoverRenderProcesses();
+  } catch (err) {
+    logEngine.error('Shutdown', 'Could not end leftover render processes', err);
+  }
+
   // Close the door first so no outside call lands mid-teardown (T28).
   try {
     const { stopDoorForQuit } = await import('./door');

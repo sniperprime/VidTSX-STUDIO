@@ -24,6 +24,8 @@ import { queuePauseStore } from './queue-pause-store';
 import { runInJob, setJobHeld, trackJobSpawns } from './job-context';
 import { createJobPauser } from './job-pauser';
 import { createProcessSuspender } from './process-suspend';
+import { getRenderProcessRecord } from './render-processes';
+import { keepAwake } from '../keep-awake';
 import { cancelAttached, runAttachedJob, type AttachedSlot, type AttachedSpec } from './attached-jobs';
 import { runInQueue, type RunInQueueOptions } from './queued-work';
 import { cappedConcurrency } from './core-share';
@@ -39,9 +41,17 @@ const clearedListeners = new Set<ClearedListener>();
 const renderPriority = createPriorityLowering({ rootPid: process.pid, log });
 // Pause a running render (T20): each job's processes are known by the spawns
 // made inside it, and only those are suspended.
-const pauser = createJobPauser({ suspender: createProcessSuspender(), onHeld: setJobHeld, log });
+const pauser = createJobPauser({
+  suspender: createProcessSuspender(),
+  onHeld: (jobId, held) => {
+    setJobHeld(jobId, held);
+    keepAwake.renderHeld(jobId, held);
+  },
+  log,
+});
 
 async function runQueuedJob(job: RenderQueueJob, sink: Parameters<typeof runRenderJob>[2], isCancelled: () => boolean, coreShare?: number) {
+  keepAwake.renderStarted(job.id);
   try {
     // A feature's own work (a flow's render, builder stills) runs its body (T22/T23).
     if (job.attached) {
@@ -53,6 +63,7 @@ async function runQueuedJob(job: RenderQueueJob, sink: Parameters<typeof runRend
     return await runInJob(job.id, () => runRenderJob(job.id, job, sink, isCancelled, coreShare));
   } finally {
     pauser.forget(job.id);
+    keepAwake.renderEnded(job.id);
   }
 }
 
@@ -82,6 +93,9 @@ function takenOutputPaths(): string[] {
 
 export function getRenderQueue(): RenderQueueScheduler {
   if (scheduler) return scheduler;
+  // A render the last run left running ends before its job can start again (macOS).
+  const processes = getRenderProcessRecord();
+  processes.killLeftovers();
   // Recovery runs once, before this process can start any job: run later, it
   // would mistake a render this run already started for one a dead app left.
   const store = withClearedRows(new RenderJobStore(getDb()), () => clearedListeners, (err) =>
@@ -91,8 +105,14 @@ export function getRenderQueue(): RenderQueueScheduler {
   for (const job of outcome.changed) store.put(job);
   if (outcome.changed.length > 0) log.info('Render queue recovered after a restart', { jobs: outcome.changed.length });
   trackJobSpawns(
-    (jobId, pid) => pauser.noteSpawn(jobId, pid),
-    (jobId, pid) => pauser.noteExit(jobId, pid),
+    (jobId, pid) => {
+      processes.add(pid);
+      pauser.noteSpawn(jobId, pid);
+    },
+    (jobId, pid) => {
+      processes.remove(pid);
+      pauser.noteExit(jobId, pid);
+    },
   );
   scheduler = new RenderQueueScheduler({
     store,
@@ -199,6 +219,11 @@ export async function submitRenderJob(req: RenderQueueSubmitRequest, extras: Sub
 export async function stopRenderQueueForQuit(): Promise<void> {
   if (!scheduler) return;
   await scheduler.stopForQuit();
+}
+
+/** After a quit's wait: end a render process its engine did not stop (macOS). */
+export function endLeftoverRenderProcesses(): void {
+  getRenderProcessRecord().killLeftovers();
 }
 
 /** Renders running right now, for the quit question and the update gate (T26).
