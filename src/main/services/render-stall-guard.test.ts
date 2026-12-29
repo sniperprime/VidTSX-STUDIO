@@ -57,6 +57,32 @@ describe('createStallGuard', () => {
     expect(r.cancel).not.toHaveBeenCalled();
   });
 
+  it('starts counting again after the computer slept, and still stops a render stuck after the wake', async () => {
+    const r = fakeRender();
+    const guard = createStallGuard({ stallAfterMs: 5 * MIN, cancel: r.cancel, sleptAfterMs: MIN, settleGraceMs: 1000 });
+    const run = guard.run(() => r.promise);
+    const failed = expect(run).rejects.toBeInstanceOf(RenderStalledError);
+    await vi.advanceTimersByTimeAsync(4 * MIN);
+    // Asleep: the clock jumps an hour before the next check runs.
+    vi.setSystemTime(Date.now() + 60 * MIN);
+    await vi.advanceTimersByTimeAsync(4 * MIN);
+    expect(r.cancel).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(2 * MIN);
+    expect(r.cancel).toHaveBeenCalledTimes(1);
+    await failed;
+  });
+
+  it('counts sleep as idle time where no sleep threshold is given', async () => {
+    const r = fakeRender();
+    const guard = createStallGuard({ stallAfterMs: 5 * MIN, cancel: r.cancel, settleGraceMs: 1000 });
+    const run = guard.run(() => r.promise);
+    const failed = expect(run).rejects.toBeInstanceOf(RenderStalledError);
+    vi.setSystemTime(Date.now() + 60 * MIN);
+    await vi.advanceTimersByTimeAsync(STALL_CHECK_EVERY_MS);
+    expect(r.cancel).toHaveBeenCalledTimes(1);
+    await failed;
+  });
+
   it('stops its clock while the render is held (paused, T20), however long', async () => {
     const r = fakeRender();
     let held = false;

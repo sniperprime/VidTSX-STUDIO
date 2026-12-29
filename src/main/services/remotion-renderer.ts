@@ -8,6 +8,7 @@ import { withBt709FilterTags } from './remotion-color-args';
 import { describeRenderError, offthreadRenderOptions, shouldRetryAfterStarvation } from './remotion-offthread-retry';
 import { resolveGpuBackend } from './gl-backend-probe';
 import { createStallGuard, stallAfterMsFor } from './render-stall-guard';
+import { sleptAfterMs } from '../platform/sleep-gap';
 import { currentJobId, isJobHeld } from './render-queue/job-context';
 import { x264PresetFor } from './render-encoder-preset';
 import { resolveHardwareAcceleration } from './hw-encoder-probe';
@@ -316,6 +317,7 @@ export async function renderComposition(
       stallAfterMs: stallAfterMsFor(PER_FRAME_TIMEOUT_MS),
       cancel,
       isHeld: () => isJobHeld(queueJobId),
+      sleptAfterMs: sleptAfterMs(process.platform),
       totalFrames: options.frameRange ? options.frameRange[1] - options.frameRange[0] + 1 : totalFrames,
     });
 

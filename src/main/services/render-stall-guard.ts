@@ -63,6 +63,9 @@ export interface StallGuardOptions {
   /** True while the render is paused on purpose (T20): the clock stops, and
    *  starts again from the moment it is resumed. */
   isHeld?: () => boolean;
+  /** A check this late means the computer slept: the clock starts again from
+   *  the wake (platform/sleep-gap.ts). Absent: sleep counts as idle time. */
+  sleptAfterMs?: number;
 }
 
 export interface StallGuard {
@@ -100,9 +103,12 @@ export function createStallGuard(options: StallGuardOptions): StallGuard {
         (value): Outcome<T> => ({ kind: 'done', value }),
         (error: unknown): Outcome<T> => ({ kind: 'error', error }),
       );
+      let lastCheck = Date.now();
       const stalled = new Promise<Outcome<T>>((resolve) => {
         interval = setInterval(() => {
-          if (options.isHeld?.()) {
+          const slept = options.sleptAfterMs !== undefined && Date.now() - lastCheck >= options.sleptAfterMs;
+          lastCheck = Date.now();
+          if (slept || options.isHeld?.()) {
             lastActivity = Date.now();
             return;
           }
