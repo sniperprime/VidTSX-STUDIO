@@ -1,10 +1,12 @@
 // macOS does not end a render's browser when the app is killed or crashes (and a
 // paused render's ffmpeg stays stopped). So the app writes down every process a
 // render starts, and ends the ones still alive at the next start, or at a quit
-// that did not wait long enough. A process counts as ours only when both its id
+// that did not wait long enough. A cancelled render's ffmpeg also lingers, so a
+// job that did not finish ends its own too. A process counts as ours only when both its id
 // and its start time match: the system hands old ids to new programs.
 // Windows is not touched.
 
+import { RENDER_PROCESS } from '../services/render-queue/lower-priority';
 import { treeBelow } from '../services/render-queue/process-suspend';
 
 /** `ps` reports start times in whole seconds. */
@@ -14,6 +16,7 @@ export interface RunningProc {
   pid: number;
   ppid: number;
   startedAt: number;
+  name: string;
 }
 
 export interface RenderProcessRecordDeps {
@@ -27,8 +30,11 @@ export interface RenderProcessRecordDeps {
 }
 
 export interface RenderProcessRecord {
-  add(pid: number): void;
+  add(pid: number, jobId?: string): void;
   remove(pid: number): void;
+  /** End the render processes this job still has running (cancelled or failed).
+   *  Returns the ids it signalled. */
+  endJob(jobId: string): number[];
   /** End what is written down and still alive, with everything below it.
    *  Returns the ids it signalled. */
   killLeftovers(): number[];
@@ -37,6 +43,7 @@ export interface RenderProcessRecord {
 interface Entry {
   pid: number;
   at: number;
+  job?: string;
 }
 
 /** Seconds from `ps -o etime=`: [[days-]hours:]minutes:seconds. */
@@ -59,7 +66,7 @@ function parseEntries(text: string | null): Entry[] {
 }
 
 export function createRenderProcessRecord(deps: RenderProcessRecordDeps): RenderProcessRecord {
-  if (deps.platform !== 'darwin') return { add: () => undefined, remove: () => undefined, killLeftovers: () => [] };
+  if (deps.platform !== 'darwin') return { add: () => undefined, remove: () => undefined, endJob: () => [], killLeftovers: () => [] };
 
   const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
   let entries: Entry[] = [];
@@ -84,35 +91,52 @@ export function createRenderProcessRecord(deps: RenderProcessRecordDeps): Render
     }
   };
 
+  /** End the chosen entries that are still the same processes, with everything
+   *  below them, and drop them. Null when processes cannot be listed. */
+  const end = (chosen: Entry[], wanted: (proc: RunningProc) => boolean): number[] | null => {
+    if (chosen.length === 0) return [];
+    let running: RunningProc[];
+    try {
+      running = deps.listProcesses();
+    } catch (err) {
+      deps.log.warn('Could not look for leftover render processes', { error: message(err) });
+      return null;
+    }
+    const byPid = new Map(running.map((p) => [p.pid, p]));
+    const ours = (e: Entry): boolean => {
+      const proc = byPid.get(e.pid);
+      return proc !== undefined && e.pid > 1 && e.pid !== deps.selfPid && Math.abs(proc.startedAt - e.at) <= START_TOLERANCE_MS && wanted(proc);
+    };
+    const roots = chosen.filter(ours).map((e) => e.pid);
+    const pids = treeBelow(running, roots).filter((pid) => pid !== deps.selfPid);
+    // Resume first: a paused process is let run before it is ended.
+    for (const pid of pids) signal(pid, 'SIGCONT');
+    for (const pid of pids) signal(pid, 'SIGKILL');
+    if (pids.length > 0) deps.log.info('Ended leftover render processes', { pids });
+    return pids;
+  };
+
   return {
-    add(pid) {
-      entries = [...entries.filter((e) => e.pid !== pid), { pid, at: deps.now() }];
+    add(pid, jobId) {
+      entries = [...entries.filter((e) => e.pid !== pid), { pid, at: deps.now(), job: jobId }];
       save();
     },
     remove(pid) {
       entries = entries.filter((e) => e.pid !== pid);
       save();
     },
+    endJob(jobId) {
+      const chosen = entries.filter((e) => e.job === jobId);
+      const pids = end(chosen, (proc) => RENDER_PROCESS.test(proc.name));
+      if (!pids || pids.length === 0) return [];
+      entries = entries.filter((e) => !pids.includes(e.pid));
+      save();
+      return pids;
+    },
     killLeftovers() {
       if (entries.length === 0) return [];
-      let running: RunningProc[];
-      try {
-        running = deps.listProcesses();
-      } catch (err) {
-        deps.log.warn('Could not look for leftover render processes', { error: message(err) });
-        return [];
-      }
-      const byPid = new Map(running.map((p) => [p.pid, p]));
-      const ours = (e: Entry): boolean => {
-        const proc = byPid.get(e.pid);
-        return proc !== undefined && e.pid > 1 && e.pid !== deps.selfPid && Math.abs(proc.startedAt - e.at) <= START_TOLERANCE_MS;
-      };
-      const roots = entries.filter(ours).map((e) => e.pid);
-      const pids = treeBelow(running.map((p) => ({ pid: p.pid, ppid: p.ppid, name: '' })), roots).filter((pid) => pid !== deps.selfPid);
-      // Resume first: a paused process is let run before it is ended.
-      for (const pid of pids) signal(pid, 'SIGCONT');
-      for (const pid of pids) signal(pid, 'SIGKILL');
-      if (pids.length > 0) deps.log.info('Ended leftover render processes', { pids });
+      const pids = end(entries, () => true);
+      if (!pids) return [];
       entries = [];
       save();
       return pids;

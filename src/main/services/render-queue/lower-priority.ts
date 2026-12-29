@@ -15,7 +15,7 @@ export interface ProcRow {
 }
 
 /** Remotion's browser, its compositor and ffmpeg/ffprobe (Windows and macOS names). */
-const RENDER_PROCESS = /^(chrome-headless-shell|chrome|ffmpeg|ffprobe|remotion)(\.exe)?$/i;
+export const RENDER_PROCESS = /^(chrome-headless-shell|chrome|ffmpeg|ffprobe|remotion)(\.exe)?$/i;
 
 /** Render processes started (directly or through each other) by `rootPid`. */
 export function renderPidsBelow(rows: ProcRow[], rootPid: number): number[] {

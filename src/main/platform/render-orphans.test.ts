@@ -28,7 +28,7 @@ function setup(options: { platform?: NodeJS.Platform; saved?: string | null; run
 }
 
 const left = (entries: Array<{ pid: number; at: number }>) => JSON.stringify(entries);
-const proc = (pid: number, ppid: number, startedAt = NOW - 60_000): RunningProc => ({ pid, ppid, startedAt });
+const proc = (pid: number, ppid: number, startedAt = NOW - 60_000, name = 'chrome-headless-shell'): RunningProc => ({ pid, ppid, startedAt, name });
 
 describe('parsePsElapsed', () => {
   it('reads every form ps prints', () => {
@@ -45,6 +45,26 @@ describe('parsePsElapsed', () => {
 });
 
 describe('createRenderProcessRecord', () => {
+  it('ends what a cancelled job left running, and nothing of another job', () => {
+    const { record, signals, saved } = setup({
+      running: [proc(50, 999, NOW, 'ffmpeg'), proc(60, 999, NOW, 'ffmpeg'), proc(70, 999, NOW, 'node')],
+    });
+    record.add(50, 'a');
+    record.add(60, 'b');
+    record.add(70, 'a');
+    expect(record.endJob('a')).toEqual([50]);
+    expect(signals).toEqual([[50, 'SIGCONT'], [50, 'SIGKILL']]);
+    expect((JSON.parse(saved()!) as Array<{ pid: number }>).map((e) => e.pid)).toEqual([60, 70]);
+  });
+
+  it('does not list processes for a job that left nothing', () => {
+    const { record, listProcesses } = setup();
+    record.add(50, 'a');
+    record.remove(50);
+    expect(record.endJob('a')).toEqual([]);
+    expect(listProcesses).not.toHaveBeenCalled();
+  });
+
   it('writes a started process down and forgets it when it ends', () => {
     const { record, saved } = setup();
     record.add(50);
@@ -115,6 +135,7 @@ describe('createRenderProcessRecord', () => {
     record.add(60);
     record.remove(50);
     expect(record.killLeftovers()).toEqual([]);
+    expect(record.endJob('a')).toEqual([]);
     expect(listProcesses).not.toHaveBeenCalled();
     expect(saved()).toBe(entries);
   });

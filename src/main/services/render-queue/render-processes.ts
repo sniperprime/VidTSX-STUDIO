@@ -11,13 +11,16 @@ const log = logEngine.createLogger('RenderProcesses');
 let record: RenderProcessRecord | null = null;
 
 function listProcesses(): RunningProc[] {
-  const out = execFileSync('ps', ['-A', '-o', 'pid=,ppid=,etime='], { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 });
+  const out = execFileSync('ps', ['-A', '-o', 'pid=,ppid=,etime=,comm='], { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 });
   const now = Date.now();
   const rows: RunningProc[] = [];
   for (const line of out.split('\n')) {
-    const [pid, ppid, elapsed] = line.trim().split(/\s+/);
+    // The program's path comes last: it may hold spaces.
+    const [pid, ppid, elapsed, ...path] = line.trim().split(/\s+/);
     const seconds = parsePsElapsed(elapsed ?? '');
-    if (seconds !== null) rows.push({ pid: Number(pid), ppid: Number(ppid), startedAt: now - seconds * 1_000 });
+    if (seconds === null) continue;
+    const name = path.join(' ').split('/').pop() ?? '';
+    rows.push({ pid: Number(pid), ppid: Number(ppid), startedAt: now - seconds * 1_000, name });
   }
   return rows;
 }

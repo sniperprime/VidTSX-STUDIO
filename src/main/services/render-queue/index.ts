@@ -52,18 +52,27 @@ const pauser = createJobPauser({
 
 async function runQueuedJob(job: RenderQueueJob, sink: Parameters<typeof runRenderJob>[2], isCancelled: () => boolean, coreShare?: number) {
   keepAwake.renderStarted(job.id);
+  let succeeded = false;
+  const noted = async <T extends { success: boolean }>(running: Promise<T>): Promise<T> => {
+    const outcome = await running;
+    succeeded = outcome.success;
+    return outcome;
+  };
   try {
     // A feature's own work (a flow's render, builder stills) runs its body (T22/T23).
     if (job.attached) {
       const concurrency = coreShare === undefined ? undefined : cappedConcurrency(undefined, coreShare, totalCores());
-      return await runInJob(job.id, () => runAttachedJob(job, sink, typeof concurrency === 'number' ? concurrency : undefined));
+      return await noted(runInJob(job.id, () => runAttachedJob(job, sink, typeof concurrency === 'number' ? concurrency : undefined)));
     }
     // A project's own command (T36): its whole tree is capped to the share.
-    if (job.kind === 'command') return await runInJob(job.id, () => runOwnCommandJob(job, sink, isCancelled, coreShare));
-    return await runInJob(job.id, () => runRenderJob(job.id, job, sink, isCancelled, coreShare));
+    if (job.kind === 'command') return await noted(runInJob(job.id, () => runOwnCommandJob(job, sink, isCancelled, coreShare)));
+    return await noted(runInJob(job.id, () => runRenderJob(job.id, job, sink, isCancelled, coreShare)));
   } finally {
     pauser.forget(job.id);
     keepAwake.renderEnded(job.id);
+    // A cancelled or failed render can leave ffmpeg running (macOS). A finished
+    // one is left alone: its thumbnail is still being made.
+    if (!succeeded) getRenderProcessRecord().endJob(job.id);
   }
 }
 
@@ -106,7 +115,7 @@ export function getRenderQueue(): RenderQueueScheduler {
   if (outcome.changed.length > 0) log.info('Render queue recovered after a restart', { jobs: outcome.changed.length });
   trackJobSpawns(
     (jobId, pid) => {
-      processes.add(pid);
+      processes.add(pid, jobId);
       pauser.noteSpawn(jobId, pid);
     },
     (jobId, pid) => {
