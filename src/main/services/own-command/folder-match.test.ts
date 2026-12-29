@@ -61,6 +61,35 @@ describe('checkCommandFolder', () => {
   });
 });
 
+// AC-009.4 on a Mac: letter case, accents, links, and a check that cannot be made.
+describe('checkCommandFolder when the check is not sure', () => {
+  const asWritten = (real: Record<string, string> = {}) => ({
+    realpath: async (p: string) => real[p] ?? p,
+    isDirectory: async () => true,
+  });
+
+  it('refuses a folder that differs only in case where the drive tells case apart', async () => {
+    expect(await checkCommandFolder('/work/allowed', ['/work/Allowed'], asWritten(), 'darwin')).toEqual({ ok: false, error: NOT_ALLOWED });
+  });
+
+  it('refuses when the folder cannot be resolved, and allows nothing through a listed one that cannot', async () => {
+    const denied = (bad: string) => ({
+      ...asWritten(),
+      realpath: async (p: string) => {
+        if (p === bad) throw Object.assign(new Error('denied'), { code: 'EPERM' });
+        return p;
+      },
+    });
+    expect((await checkCommandFolder('/work/a', ['/work/a'], denied('/work/a'), 'darwin')).ok).toBe(false);
+    expect((await checkCommandFolder('/work/a/b', ['/work/a'], denied('/work/a'), 'darwin')).ok).toBe(false);
+  });
+
+  it.runIf(process.platform === 'darwin')('refuses a link that leaves the list, asked for in another case', async () => {
+    const got = await checkCommandFolder(path.join(root, 'ALLOWED', 'Escape'), [allowed]);
+    expect(got.ok).toBe(false);
+  });
+});
+
 describe('isInside', () => {
   it('compares without case on Windows and never matches a sibling with the same prefix', () => {
     expect(isInside('C:\\A\\b', 'c:\\a', 'win32')).toBe(true);
