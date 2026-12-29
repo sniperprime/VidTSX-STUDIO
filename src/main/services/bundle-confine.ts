@@ -5,7 +5,10 @@
 // requires) must be one of the bundle's own entry files or sit in a
 // node_modules folder of the app. Anything else stops the bundle with a plain
 // message, so no file elsewhere on the box is ever inlined into the video.
+// Off Windows both sides are compared by where they really lead, links
+// followed; what cannot be resolved is refused.
 
+import fs from 'fs';
 import path from 'path';
 import type { Compiler } from 'webpack';
 
@@ -18,20 +21,34 @@ export interface BundleConfine {
 
 const PLUGIN = 'VidtsxBundleConfine';
 
-const norm = (p: string, platform: NodeJS.Platform): string => {
+type Realpath = (p: string) => string;
+
+/** How a path is compared, or null when it cannot be told where it leads. */
+const norm = (p: string, platform: NodeJS.Platform, realpath: Realpath): string | null => {
   const full = path.resolve(p);
-  return platform === 'win32' ? full.toLowerCase() : full;
+  if (platform === 'win32') return full.toLowerCase();
+  try {
+    return realpath(full);
+  } catch {
+    return null;
+  }
 };
 
 /** True when webpack may read `file` (a file or, for a context, a folder). */
-export function confinedPathAllowed(file: string, confine: BundleConfine, platform: NodeJS.Platform = process.platform): boolean {
-  const target = norm(file, platform);
-  if (confine.files.some((f) => norm(f, platform) === target)) return true;
+export function confinedPathAllowed(
+  file: string,
+  confine: BundleConfine,
+  platform: NodeJS.Platform = process.platform,
+  realpath: Realpath = fs.realpathSync.native,
+): boolean {
+  const target = norm(file, platform, realpath);
+  if (target === null) return false;
+  if (confine.files.some((f) => norm(f, platform, realpath) === target)) return true;
   const parts = target.split(path.sep);
   const nm = parts.indexOf('node_modules');
   if (nm <= 0) return false;
   const root = parts.slice(0, nm).join(path.sep);
-  return confine.packageRoots.some((r) => norm(r, platform) === root);
+  return confine.packageRoots.some((r) => norm(r, platform, realpath) === root);
 }
 
 /** The message the bundle fails with; names only the file, never its folder. */

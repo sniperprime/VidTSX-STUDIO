@@ -2,7 +2,7 @@
 // Runs real webpack over entries that try every way to reach a file outside.
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'fs';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'fs';
 import os from 'os';
 import path from 'path';
 import webpack from 'webpack';
@@ -104,5 +104,48 @@ describe.runIf(process.platform === 'win32')('confinedPathAllowed', () => {
     expect(allowed('C:\\Users\\me\\node_modules\\x\\secret.json')).toBe(false);
     expect(allowed('C:\\App\\resources\\app.asar\\package.json')).toBe(false);
     expect(allowed('C:\\App\\resources\\app.asar\\node_modules\\..\\package.json')).toBe(false);
+  });
+});
+
+// AC-009.4 off Windows: what counts is where a path really leads.
+describe.runIf(process.platform !== 'win32')('confinedPathAllowed with links', () => {
+  let real: string;
+  let shortcut: string;
+  let confine: BundleConfine;
+  beforeAll(() => {
+    real = path.join(dir, 'real');
+    mkdirSync(path.join(real, 'app', 'node_modules', 'pkg'), { recursive: true });
+    mkdirSync(path.join(real, 'elsewhere'), { recursive: true });
+    writeFileSync(path.join(real, 'a.tsx'), '');
+    writeFileSync(path.join(real, 'app', 'node_modules', 'pkg', 'index.js'), '');
+    writeFileSync(path.join(real, 'elsewhere', 'secret.json'), '{}');
+    symlinkSync(path.join(real, 'elsewhere'), path.join(real, 'app', 'node_modules', 'leak'));
+    shortcut = path.join(dir, 'shortcut');
+    symlinkSync(real, shortcut);
+    confine = { files: [path.join(shortcut, 'a.tsx')], packageRoots: [path.join(shortcut, 'app')] };
+  });
+
+  it('allows its own files and packages reached through a linked folder', () => {
+    expect(confinedPathAllowed(path.join(real, 'a.tsx'), confine)).toBe(true);
+    expect(confinedPathAllowed(path.join(real, 'app', 'node_modules', 'pkg', 'index.js'), confine)).toBe(true);
+  });
+
+  it('refuses a link inside a package folder that leads outside', () => {
+    expect(confinedPathAllowed(path.join(shortcut, 'app', 'node_modules', 'leak', 'secret.json'), confine)).toBe(false);
+  });
+
+  it('refuses what it cannot resolve', () => {
+    expect(confinedPathAllowed(path.join(real, 'app', 'node_modules', 'pkg', 'gone.js'), confine)).toBe(false);
+    const denied = () => {
+      throw Object.assign(new Error('denied'), { code: 'EPERM' });
+    };
+    expect(confinedPathAllowed(path.join(real, 'a.tsx'), confine, 'darwin', denied)).toBe(false);
+  });
+
+  it('never folds letter case by itself', () => {
+    const asWritten = (p: string) => p;
+    const one: BundleConfine = { files: ['/w/a.tsx'], packageRoots: ['/w/app'] };
+    expect(confinedPathAllowed('/w/A.tsx', one, 'darwin', asWritten)).toBe(false);
+    expect(confinedPathAllowed('/w/App/node_modules/x.js', one, 'darwin', asWritten)).toBe(false);
   });
 });
