@@ -34,14 +34,15 @@ export async function initLLMEngine(): Promise<void> {
           }
         }
       }
-      if (!(await getLlmDefaultModelMigrated())) {
-        if (migrateLegacyDefaultModels(settings.llmProviders, PROVIDER_PRESETS)) migrated = true;
-        await setLlmDefaultModelMigrated();
-      }
+      const modelsUnchecked = !(await getLlmDefaultModelMigrated());
+      if (modelsUnchecked && migrateLegacyDefaultModels(settings.llmProviders, PROVIDER_PRESETS)) migrated = true;
+      let saved = true;
       if (migrated) {
         const providers = settings.llmProviders;
-        await saveUnlessKeystoreRefuses(() => saveLlmProviders(providers, settings.llmActiveProvider ?? ''));
+        saved = await saveUnlessKeystoreRefuses(() => saveLlmProviders(providers, settings.llmActiveProvider ?? ''));
       }
+      // Not marked done while the save is refused: the next start tries again.
+      if (modelsUnchecked && saved) await setLlmDefaultModelMigrated();
 
       const credentials = await getProviderCredentials();
       const savedIds = new Set(settings.llmProviders.map((p) => p.id));

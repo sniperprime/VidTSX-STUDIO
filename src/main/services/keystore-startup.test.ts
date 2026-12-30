@@ -163,6 +163,15 @@ describe('startup on macOS without the Keychain', () => {
     expect(h.llm).toContain('openrouter');
   });
 
+  it('a one-time model migration is not marked done while its save is refused', async () => {
+    seedRow('llmProviders', PLAIN_LLM);
+    await startUp();
+    expect(rawValue('llmDefaultModelMigratedV1')).toBeUndefined();
+    h.available = true;
+    await startUp();
+    expect(rawValue('llmDefaultModelMigratedV1')).toBe('true');
+  });
+
   it('an old settings.json brings its other settings and is not retired', async () => {
     h.legacyJson = JSON.stringify({ whisperModel: 'small', llmProviders: [{ id: 'kimi', apiKey: 'sk-kimi' }] });
     await expect(migrateSettings()).resolves.toBeUndefined();
