@@ -32,7 +32,7 @@ export function LibraryFolderHost() {
   }, [clearError]);
 
   // Closing the message holds until the folder has been back once.
-  const missing = state?.missing === true;
+  const missing = state?.missing === true || state?.denied === true;
   useEffect(() => {
     if (!missing) setMissingClosed(false);
   }, [missing]);
