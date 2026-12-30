@@ -51,4 +51,9 @@ describe('pathKey and accents', () => {
     expect(pathKey(both[0], 'darwin')).toBe(pathKey(both[1], 'darwin'));
     expect(pathKey(both[0], 'win32')).not.toBe(pathKey(both[1], 'win32'));
   });
+
+  it.runIf(process.platform === 'darwin')('numbers a name a waiting job holds in the other spelling', async () => {
+    const got = await uniqueOutputPath('/out/Caf\u00e9.mp4', ['/out/Cafe\u0301.mp4'], async () => false);
+    expect(got).toBe('/out/Caf\u00e9-2.mp4');
+  });
 });

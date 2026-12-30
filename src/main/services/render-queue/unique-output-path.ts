@@ -32,7 +32,7 @@ export async function uniqueOutputPath(
   takenByJobs: readonly string[],
   exists: (p: string) => Promise<boolean> = fileExists,
 ): Promise<string> {
-  const taken = new Set(takenByJobs.map(pathKey));
+  const taken = new Set(takenByJobs.map((p) => pathKey(p)));
   for (let n = 1; n <= MAX_TRIES; n += 1) {
     const next = n === 1 ? candidate : withSuffix(candidate, n);
     if (!taken.has(pathKey(next)) && !(await exists(next))) return next;
