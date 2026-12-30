@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type http from 'http';
 import { createDoorController, type DoorStoreLike } from './door-controller';
 import type { ListenResult } from './door-listen';
+import { KeyStorageError } from '../../platform/key-storage';
 
 function memoryStore(init: Partial<{ enabled: boolean; port: number }> = {}) {
   const data = { enabled: init.enabled ?? false, port: init.port ?? 47811, token: null as { token: string; createdAt: number } | null, copied: null as string | null };
@@ -26,8 +27,14 @@ function memoryStore(init: Partial<{ enabled: boolean; port: number }> = {}) {
   return { store, data };
 }
 
-function setup(opts: { busyPorts?: number[]; canEncrypt?: boolean; enabled?: boolean } = {}) {
+function setup(opts: { busyPorts?: number[]; canEncrypt?: boolean; enabled?: boolean; refuseToken?: { on: boolean } } = {}) {
   const { store, data } = memoryStore({ enabled: opts.enabled });
+  const write = store.writeToken;
+  // The keystore said yes and then would not encrypt (SEC-04).
+  store.writeToken = (token, createdAt) => {
+    if (opts.refuseToken?.on) throw new KeyStorageError();
+    write(token, createdAt);
+  };
   const listened: number[] = [];
   let getToken: () => string | null = () => null;
   const closed: number[] = [];
@@ -174,5 +181,46 @@ describe('door controller', () => {
     await Promise.all([t.c.set({ enabled: true }).then(spy), t.c.set({ enabled: true }).then(spy)]);
     expect(t.listened).toEqual([47811]);
     expect(spy).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('door controller when the token cannot be stored', () => {
+  const NO_KEYSTORE = 'This computer cannot store the token safely, so outside access stays off.';
+
+  it('turning on answers with the plain message and stays off', async () => {
+    const t = setup({ refuseToken: { on: true } });
+    const r = await t.c.set({ enabled: true });
+    expect(r).toMatchObject({ success: false, error: NO_KEYSTORE });
+    expect(r.state).toMatchObject({ enabled: false, running: false, hasToken: false });
+    expect(t.listened).toEqual([]);
+  });
+
+  it('a failed regenerate keeps the old token working', async () => {
+    const refuseToken = { on: false };
+    const t = setup({ refuseToken });
+    await t.c.set({ enabled: true });
+    const old = t.token();
+    refuseToken.on = true;
+    const r = await t.c.regenerate();
+    expect(r).toMatchObject({ success: false, error: NO_KEYSTORE });
+    expect(t.token()).toBe(old);
+    expect(t.c.revealToken()).toBe(old);
+  });
+
+  it('any other storage error is not turned into that message', async () => {
+    const { store } = memoryStore();
+    store.writeToken = () => {
+      throw new Error('database is locked');
+    };
+    const c = createDoorController({
+      store,
+      canEncrypt: () => true,
+      buildHandler: () => () => undefined,
+      listen: async () => ({ ok: false, busy: false, error: 'unused' }),
+      close: async () => undefined,
+      now: () => 1,
+      log: { info: () => undefined, warn: () => undefined },
+    });
+    await expect(c.set({ enabled: true })).rejects.toThrow('database is locked');
   });
 });

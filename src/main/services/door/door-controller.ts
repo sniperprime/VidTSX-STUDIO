@@ -9,6 +9,7 @@ import { checkDoorPort } from './door-port';
 import type { ListenResult } from './door-listen';
 import { newDoorToken } from './door-token';
 import { claudeSetupCommand, setupFingerprint } from './mcp/setup-command';
+import { KeyStorageError } from '../../platform/key-storage';
 
 export interface DoorStoreLike {
   readEnabled(): boolean;
@@ -75,12 +76,23 @@ export function createDoorController(deps: DoorControllerDeps) {
     };
   };
 
-  const ensureToken = (): boolean => {
-    if (loadToken()) return true;
+  /** Make and store a new token. False when the key store will not take it. */
+  const createToken = (): boolean => {
     if (!deps.canEncrypt()) return false;
     const created = { token: newDoorToken(), createdAt: deps.now() };
-    deps.store.writeToken(created.token, created.createdAt);
+    try {
+      deps.store.writeToken(created.token, created.createdAt);
+    } catch (err) {
+      if (err instanceof KeyStorageError) return false;
+      throw err;
+    }
     token = created;
+    return true;
+  };
+
+  const ensureToken = (): boolean => {
+    if (loadToken()) return true;
+    if (!createToken()) return false;
     deps.log.info('Door token created');
     return true;
   };
@@ -171,10 +183,7 @@ export function createDoorController(deps: DoorControllerDeps) {
     /** A new token; the old one stops working on the next request. */
     regenerate: (): Promise<DoorChange> =>
       serial(async () => {
-        if (!deps.canEncrypt()) return fail(NO_KEYSTORE);
-        const created = { token: newDoorToken(), createdAt: deps.now() };
-        deps.store.writeToken(created.token, created.createdAt);
-        token = created;
+        if (!createToken()) return fail(NO_KEYSTORE);
         deps.log.info('Door token regenerated');
         return { success: true, state: state() };
       }),
