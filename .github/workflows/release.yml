@@ -63,3 +63,149 @@ jobs:
             dist/latest.yml
           if-no-files-found: warn
           retention-days: 14
+
+  # Apple Silicon only. Runs after `windows` so the two jobs never race to create
+  # the release draft, and also when `windows` failed: a fork cannot publish to
+  # the upstream repository, and the Mac package must still build there.
+  # Without all five signing secrets the package is unsigned and never published.
+  macos:
+    needs: windows
+    if: ${{ !cancelled() }}
+    runs-on: macos-15
+    timeout-minutes: 90
+    permissions:
+      # Required to add the Mac files to the release draft.
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+
+      # Only the answer leaves this step, so install, tests and build never see a secret.
+      - name: Check for signing secrets
+        id: signing
+        env:
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          if [ -n "$CSC_LINK" ] && [ -n "$CSC_KEY_PASSWORD" ] && [ -n "$APPLE_ID" ] \
+            && [ -n "$APPLE_APP_SPECIFIC_PASSWORD" ] && [ -n "$APPLE_TEAM_ID" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Not all signing secrets are set: the Mac package is unsigned and is not published."
+          fi
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Type-check (baseline gate)
+        run: pnpm run check:types
+
+      # Some older tests still fail on macOS (they expect Windows paths and
+      # programs), so this step reports and does not block. The `windows` job is
+      # the test gate. Remove continue-on-error once the suite is green on macOS.
+      - name: Unit tests (report only)
+        continue-on-error: true
+        timeout-minutes: 30
+        run: pnpm test
+
+      - name: Build renderer + main
+        run: pnpm run build
+        env:
+          VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
+          NODE_OPTIONS: --max-old-space-size=8192
+
+      # The artifact names have no spaces: GitHub renames a release file that has
+      # them, and latest-mac.yml would then point at a file that is not there.
+      - name: Package unsigned
+        if: steps.signing.outputs.ready != 'true'
+        run: >-
+          pnpm exec electron-builder --mac --publish never
+          -c.mac.identity=null
+          '-c.mac.artifactName=VidTSX-Studio-${version}-${arch}.${ext}'
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+
+      # dmg.writeUpdateInfo=false: stapling below changes the DMG, so it must not
+      # be listed in latest-mac.yml with the old hash. Updates use the zip.
+      - name: Package, sign and notarize
+        if: steps.signing.outputs.ready == 'true'
+        run: >-
+          pnpm exec electron-builder --mac --publish never
+          -c.dmg.sign=true
+          -c.dmg.writeUpdateInfo=false
+          '-c.mac.artifactName=VidTSX-Studio-${version}-${arch}.${ext}'
+        env:
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+
+      # electron-builder notarizes the app, not the DMG around it.
+      - name: Notarize the DMG and check the signatures
+        if: steps.signing.outputs.ready == 'true'
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          app="dist/mac-arm64/VidTSX Studio.app"
+          dmg="dist/VidTSX-Studio-$(node -p "require('./package.json').version")-arm64.dmg"
+          codesign --verify --deep --strict "$app"
+          xcrun notarytool submit "$dmg" --wait \
+            --apple-id "$APPLE_ID" --password "$APPLE_APP_SPECIFIC_PASSWORD" --team-id "$APPLE_TEAM_ID"
+          xcrun stapler staple "$dmg"
+          spctl --status || true
+          spctl -a -vv "$app"
+          spctl -a -vv -t open --context context:primary-signature "$dmg"
+          xcrun stapler validate "$app"
+          xcrun stapler validate "$dmg"
+
+      # Never creates a release: the only draft is the one the `windows` job made.
+      - name: Add the Mac files to the release draft
+        if: >-
+          steps.signing.outputs.ready == 'true'
+          && startsWith(github.ref, 'refs/tags/v')
+          && needs.windows.result == 'success'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('./package.json').version")
+          # electron-builder names the draft after the package version.
+          tag="v$version"
+          draft=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)
+          if [ "$draft" != "true" ]; then
+            echo "::error::Release $tag is already published; its files are left alone."
+            exit 1
+          fi
+          files="dist/VidTSX-Studio-$version-arm64"
+          gh release upload "$tag" --repo "$GITHUB_REPOSITORY" --clobber \
+            "$files.dmg" "$files.zip" "$files.zip.blockmap" dist/latest-mac.yml
+
+      # Keeps the package inspectable even if a later step fails.
+      - name: Upload package artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-package
+          path: |
+            dist/*.dmg
+            dist/*.zip
+            dist/*.blockmap
+            dist/latest-mac.yml
+          if-no-files-found: warn
+          retention-days: 14
