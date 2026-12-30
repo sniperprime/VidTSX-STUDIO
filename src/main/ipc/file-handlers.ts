@@ -4,6 +4,7 @@ import path from 'path';
 import { getProjectsDir } from '../utils/paths';
 import { showSaveDialogForSender } from '../utils/save-dialog';
 import { ensureLibraryRoot, getConfiguredLibraryRoot, getLibraryRoot, libraryRelPathOf } from '../services/library/library-paths';
+import { libraryListError } from '../services/library/library-access-error';
 import type {
   FileListRequest,
   FileListResponse,
@@ -117,6 +118,8 @@ export async function handleFileList(
   try {
     const targetPath = data?.path ?? getProjectsDir();
     const filter = data?.extensions ?? DEFAULT_FILE_EXTENSIONS;
+    const unreadable = libraryListError(getConfiguredLibraryRoot(), targetPath);
+    if (unreadable) return { nodes: [], error: unreadable };
     const nodes = await readDirectoryAsTree(targetPath, filter);
     return { nodes };
   } catch (err) {

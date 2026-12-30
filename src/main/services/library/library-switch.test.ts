@@ -191,3 +191,38 @@ describe('a missing library folder', () => {
     expect(told).toEqual([true, false]);
   });
 });
+
+describe('a library folder a Mac does not let the app read', () => {
+  const denied = () => {
+    throw Object.assign(new Error('denied'), { code: 'EPERM' });
+  };
+  const serviceOn = (platform: NodeJS.Platform, root: string, openFolder: (folder: string) => void) =>
+    new LibrarySwitchService({
+      store: { getPlan: () => null, getOutcome: () => null, setPlan: () => {}, setOutcome: () => {} },
+      currentRoot: () => root,
+      defaultRoot: () => path.join(tmp, 'default'),
+      platform,
+      openFolder,
+    });
+
+  it('is told as denied, not as missing, and again when access returns', async () => {
+    const root = path.join(tmp, 'protected');
+    await fs.mkdir(root, { recursive: true });
+    let allowed = false;
+    const mac = serviceOn('darwin', root, () => { if (!allowed) denied(); });
+    const told: Array<boolean | undefined> = [];
+    mac.onState((s) => told.push(s.denied));
+    expect(mac.look()).toMatchObject({ denied: true, missing: false });
+    mac.look();
+    allowed = true;
+    expect(mac.look().denied).toBeUndefined();
+    expect(told).toEqual([true, undefined]);
+  });
+
+  it('is not looked for on Windows', async () => {
+    const root = path.join(tmp, 'protected-win');
+    await fs.mkdir(root, { recursive: true });
+    expect(serviceOn('win32', root, denied).state()).toMatchObject({ missing: false });
+    expect(serviceOn('win32', root, denied).state()).not.toHaveProperty('denied');
+  });
+});

@@ -95,6 +95,12 @@ export function progressPercent(change: LibrarySwitchState): number {
 
 /** The message for a library folder that is not there, or null when all is well. */
 export function missingText(state: LibraryFolderState | null): { title: string; detail: string } | null {
+  if (state?.denied) {
+    return {
+      title: "Your library folder can't be opened",
+      detail: `${state.root} did not allow access. Check your permission for it, then try again.`,
+    };
+  }
   if (!state?.missing) return null;
   return {
     title: "Your library folder can't be found",

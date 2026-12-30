@@ -7,6 +7,7 @@ import path from 'path';
 import { randomUUID } from 'crypto';
 import { logEngine } from '../../../logging/log-engine';
 import type { LibraryFolderCheck, LibraryFolderState, LibrarySwitchMode } from '../../../shared/types/library-folder';
+import { folderProblem } from './library-access-error';
 import { isFolder } from './library-dir';
 import { copyLibrary, readCopyMarker, type CopyProgress } from './library-copy';
 import { LibraryCopyError, plainCopyError } from './library-copy-errors';
@@ -21,7 +22,13 @@ export interface LibrarySwitchDeps {
   store: SwitchStore;
   currentRoot(): string;
   defaultRoot(): string;
+  platform?: NodeJS.Platform;
+  /** Reads the folder, to learn whether a Mac allows it; tests replace it. */
+  openFolder?(folder: string): void;
 }
+
+/** What is wrong with the folder, to tell the screens only when it changes. */
+const troubleOf = (state: LibraryFolderState) => (state.denied ? 'denied' : state.missing ? 'missing' : '');
 
 export class LibrarySwitchService {
   private readonly listeners = new Set<(state: LibraryFolderState) => void>();
@@ -29,7 +36,7 @@ export class LibrarySwitchService {
   private running: { abort: AbortController; done: Promise<void> } | null = null;
   private starting = false;
   private lastEmit = 0;
-  private toldMissing = false;
+  private toldTrouble = '';
 
   constructor(private readonly deps: LibrarySwitchDeps) {}
 
@@ -45,11 +52,14 @@ export class LibrarySwitchService {
     const defaultRoot = this.deps.defaultRoot();
     const isDefault = path.relative(root, defaultRoot) === '';
     const plan = this.deps.store.getPlan();
+    const platform = this.deps.platform ?? process.platform;
+    const problem = platform === 'darwin' && !isDefault ? folderProblem(root, this.deps.openFolder) : null;
     return {
       root,
       defaultRoot,
       isDefault,
-      missing: !isDefault && !isFolder(root),
+      missing: !isDefault && problem !== 'denied' && !isFolder(root),
+      ...(problem === 'denied' ? { denied: true } : {}),
       change: plan
         ? { mode: plan.mode, to: plan.to, status: plan.status, ...this.progress, ...(plan.error ? { error: plan.error } : {}) }
         : null,
@@ -60,7 +70,7 @@ export class LibrarySwitchService {
   /** The state for a screen that asks. A folder that went missing or came back since is told to every screen. */
   look(): LibraryFolderState {
     const state = this.state();
-    if (state.missing !== this.toldMissing) this.emit();
+    if (troubleOf(state) !== this.toldTrouble) this.emit();
     return state;
   }
 
@@ -71,7 +81,7 @@ export class LibrarySwitchService {
   emit(): void {
     this.lastEmit = Date.now();
     const state = this.state();
-    this.toldMissing = state.missing;
+    this.toldTrouble = troubleOf(state);
     for (const listener of [...this.listeners]) listener(state);
   }
 

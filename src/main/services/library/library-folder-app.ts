@@ -46,6 +46,18 @@ export async function finishLibrarySwitchAtStartup(): Promise<void> {
   }
 }
 
+/** A Mac drive can be unplugged, or access taken back, while the app waits behind another. */
+export function watchLibraryFolderOnFocus(platform: NodeJS.Platform = process.platform): void {
+  if (platform !== 'darwin') return;
+  app.on('browser-window-focus', () => {
+    try {
+      librarySwitch.look();
+    } catch (err) {
+      log.error('Could not look at the library folder', err);
+    }
+  });
+}
+
 /** What the next start is given: not the sign-in flag (it could stay in the tray) and not a package to open again. */
 export function restartArgs(argv: readonly string[]): string[] {
   return argv.slice(1).filter((arg) => arg !== AUTOSTART_ARG && packageFromArgv([argv[0], arg]) === null);

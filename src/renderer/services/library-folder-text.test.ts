@@ -62,6 +62,14 @@ describe('the state in words', () => {
     expect(missingText(null)).toBeNull();
   });
 
+  it('says when a Mac does not let the folder be read', () => {
+    const state = { root: '/Volumes/USB/Library', defaultRoot: '/d', isDefault: false, missing: false, denied: true, change: null, outcome: null };
+    expect(missingText(state)).toEqual({
+      title: "Your library folder can't be opened",
+      detail: '/Volumes/USB/Library did not allow access. Check your permission for it, then try again.',
+    });
+  });
+
   it('writes sizes', () => {
     expect([0, 1023, 1536, 200 * 1024 ** 2].map(sizeText)).toEqual(['0 B', '1023 B', '1.5 KB', '200 MB']);
   });

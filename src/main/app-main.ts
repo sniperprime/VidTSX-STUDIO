@@ -252,8 +252,9 @@ export async function startApp(splashHandle: SplashHandle | null, boot: BootMark
 
   // A library folder change ends here, before anything reads the library
   // (LIBRARY_FOLDER_DESIGN.md section 4). Never throws.
-  const { finishLibrarySwitchAtStartup } = await import('./services/library/library-folder-app');
+  const { finishLibrarySwitchAtStartup, watchLibraryFolderOnFocus } = await import('./services/library/library-folder-app');
   await finishLibrarySwitchAtStartup();
+  watchLibraryFolderOnFocus();
 
   splash?.setStatus('Starting engines…');
 

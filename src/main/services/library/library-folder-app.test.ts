@@ -1,13 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({ plan: null as unknown, blockers: [] as string[], relaunch: vi.fn(), quit: vi.fn(), later: vi.fn(), begin: vi.fn() }));
-vi.mock('electron', () => ({ app: { relaunch: h.relaunch, quit: h.quit, getPath: () => '', isPackaged: false } }));
+const focus = vi.hoisted(() => vi.fn());
+vi.mock('electron', () => ({ app: { relaunch: h.relaunch, quit: h.quit, on: focus, getPath: () => '', isPackaged: false } }));
 vi.mock('../settings-db', () => ({ getValue: (key: string) => (key === 'librarySwitchPlan' ? h.plan : undefined), setValue: vi.fn() }));
 vi.mock('../updater/update-gate', () => ({ getUpdateBlockers: async () => h.blockers }));
 vi.mock('../updater/updater-service', () => ({ keepUpdateForLater: h.later }));
 vi.mock('../background', () => ({ beginRestart: h.begin }));
 
-const { restartArgs, restartForLibraryFolder } = await import('./library-folder-app');
+const { restartArgs, restartForLibraryFolder, watchLibraryFolderOnFocus } = await import('./library-folder-app');
 const { AUTOSTART_ARG } = await import('../background/start-rules');
 const READY = { id: 'a', mode: 'use', from: 'C:\\a', to: 'D:\\b', override: 'D:\\b', status: 'ready' };
 
@@ -39,5 +40,14 @@ describe('restartForLibraryFolder', () => {
     h.plan = plan;
     expect((await restartForLibraryFolder(true)).success).toBe(false);
     expect(h.quit).not.toHaveBeenCalled();
+  });
+});
+
+describe('watchLibraryFolderOnFocus', () => {
+  it('looks again when a Mac window comes forward, and nowhere else', () => {
+    watchLibraryFolderOnFocus('win32');
+    expect(focus).not.toHaveBeenCalled();
+    watchLibraryFolderOnFocus('darwin');
+    expect(focus).toHaveBeenCalledWith('browser-window-focus', expect.any(Function));
   });
 });

@@ -54,6 +54,8 @@ export interface LibraryFolderState {
   isDefault: boolean;
   /** The folder the user chose cannot be found right now. */
   missing: boolean;
+  /** A Mac did not allow the chosen folder to be read. */
+  denied?: boolean;
   change: LibrarySwitchState | null;
   outcome: LibrarySwitchOutcome | null;
 }

@@ -46,14 +46,19 @@ export function AssetLibraryScreen() {
   const { state, refresh } = useLibraryFolder();
   const missing = missingText(state);
   if (missing) return <LibraryMissingPanel {...missing} onRetry={() => void refresh()} />;
-  return <AssetLibraryContent />;
+  return <AssetLibraryContent onUnreadable={refresh} />;
 }
 
-function AssetLibraryContent() {
+function AssetLibraryContent({ onUnreadable }: { onUnreadable: () => Promise<void> }) {
   const { rootPath, currentPath, entries, nodes, loading, error, navigate, refresh } =
     useAssetLibrary();
   const { metaByRelPath, sizes, refreshIndex, saveDescription, applyDescription } =
     useLibraryIndex();
+
+  // A folder that stopped being readable may be the whole library: look again.
+  useEffect(() => {
+    if (error) void onUnreadable();
+  }, [error, onUnreadable]);
 
   // Any disk change re-lists the folder AND re-scans the index overlay,
   // so rel-path keys (and sizes) stay in step with reality.
