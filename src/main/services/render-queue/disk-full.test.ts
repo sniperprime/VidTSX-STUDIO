@@ -55,9 +55,12 @@ vi.mock('../tsx-builder/version-assets', () => ({
 }));
 
 vi.mock('./queue-settings', () => ({ totalCores: () => 8 }));
+const freeSpace = vi.hoisted(() => ({ bytes: 50 * 1024 ** 3 }));
+vi.mock('./free-space', () => ({ readFreeSpace: () => freeSpace.bytes }));
 
 import { runRenderJob, type RenderJobSink } from './run-render-job';
 import { renderComposition } from '../remotion-renderer';
+import { failureWithKeptVideo } from '../studio/export-engines/keep-rendered-video';
 
 const FFMPEG_FULL = [
   'FFmpeg quit with code 228: ffmpeg version 7.1 Copyright (c) 2000-2024 the FFmpeg developers',
@@ -91,6 +94,20 @@ describe('a full drive in words', () => {
     const kept = 'The rendered video was kept: /Movies/a.rendered-video.mkv';
     const raw = `${kept}\n\nThe export stopped at its last step: No space left on device`;
     expect(plainRenderError(raw)).toBe(`${DISK_FULL_MESSAGE} ${kept}`);
+  });
+});
+
+describe('a Studio export that fills the drive at its last step', () => {
+  it('keeps the rendered video, says the drive is full, and is still recognised', async () => {
+    const videoPath = path.join(dir, 'scratch-video.mkv');
+    await fsp.writeFile(videoPath, 'frames');
+    const outputPath = path.join(dir, 'studio.mp4');
+    const failure = await failureWithKeptVideo(new Error(FFMPEG_FULL), {
+      jobId: 'j', outputPath, signal: new AbortController().signal, product: { videoPath, audioPath: videoPath },
+    });
+    const { message } = failure as Error;
+    expect(isDiskFull(message)).toBe(true);
+    expect(plainRenderError(message)).toBe(`${DISK_FULL_MESSAGE} The rendered video was kept: ${path.join(dir, 'studio.rendered-video.mkv')}`);
   });
 });
 
@@ -145,6 +162,23 @@ describe('runRenderJob on a full drive', () => {
     const out = path.join(dir, 'job.mp4');
     const outcome = await run(out, FFMPEG_FULL);
     expect(outcome.success).toBe(false);
+    expect(await there(out)).toBe(false);
+  });
+
+  // Seen with the temp drive full: Remotion only says its pipe closed.
+  it('calls a failure a full drive when the space ran out while it rendered', async () => {
+    const out = path.join(dir, 'pipe.mp4');
+    vi.mocked(renderComposition).mockImplementation(async (options, _progress, complete) => {
+      await fsp.writeFile(options.outputPath, 'half');
+      freeSpace.bytes = 4096;
+      complete({ jobId: 'j', success: false, error: 'FFmpeg closed its Remotion shared-memory ACK pipe with 5 frame(s) pending.' });
+      return 'j';
+    });
+    const data = { compositionId: 'A', bundleUrl: 'http://127.0.0.1:1/b', filePath: '', outputPath: out, width: 2, height: 2, fps: 30 };
+    const outcome = await runRenderJob('j', data as Parameters<typeof runRenderJob>[1], sink, () => false);
+    freeSpace.bytes = 50 * 1024 ** 3;
+    expect(plainRenderError(outcome.error)).toBe(DISK_FULL_MESSAGE);
+    expect(outcome.error).toContain('ACK pipe');
     expect(await there(out)).toBe(false);
   });
 

@@ -4,6 +4,8 @@
 // the events, this file owns the engine calls.
 
 import fs from 'fs/promises';
+import os from 'os';
+import path from 'path';
 import { renderComposition } from '../remotion-renderer';
 import { bundleComposition, getBundlerPort } from '../remotion-bundler';
 import { detectToneImport, extractToneAudio } from '../tone-audio-extractor';
@@ -27,6 +29,7 @@ import { withVersionAssets } from '../tsx-builder/version-assets';
 import { logEngine } from '../../../logging/log-engine';
 import { cappedConcurrency } from './core-share';
 import { isDiskFull, markOutput, removePartialOutput } from './disk-full';
+import { watchFreeSpace } from './space-watch';
 import { totalCores } from './queue-settings';
 import type { RenderPhase, RenderQueueJob, RenderStartRequest } from '../../../shared/ipc/types';
 import { renderQueuedStill } from './run-still';
@@ -178,15 +181,25 @@ export async function runRenderJob(
     return { success: false, error: 'Cancelled' };
   }
   const before = await markOutput(data.outputPath);
+  const space = watchFreeSpace([os.tmpdir(), path.dirname(data.outputPath)]);
+  const watched: RenderJobSink = {
+    ...sink,
+    progress: (...args) => {
+      space.sample();
+      sink.progress(...args);
+    },
+  };
   let outcome: RenderJobOutcome;
   try {
-    outcome = await renderBundled(jobId, data, bundled, sink, coreShare);
+    outcome = await renderBundled(jobId, data, bundled, watched, coreShare);
   } catch (err) {
     outcome = { success: false, error: err instanceof Error ? err.message : String(err) };
   } finally {
     cleanup();
   }
-  if (!outcome.success && isDiskFull(outcome.error)) {
+  if (!outcome.success && (isDiskFull(outcome.error) || space.ranOut())) {
+    // The log keeps the engine's own words; the row reads the code in front of them.
+    if (!isDiskFull(outcome.error)) outcome = { ...outcome, error: `ENOSPC: the drive ran out during the render. ${outcome.error ?? ''}` };
     await removePartialOutput(data.outputPath, before).catch((err: unknown) =>
       log.warn('Could not remove the half-written output', { outputPath: data.outputPath, error: err instanceof Error ? err.message : String(err) }),
     );

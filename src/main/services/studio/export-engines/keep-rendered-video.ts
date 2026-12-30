@@ -11,6 +11,7 @@
 import fs from 'fs/promises';
 import path from 'path';
 import { logEngine } from '../../../../logging/log-engine';
+import { isDiskFull } from '../../render-queue/disk-full';
 import { getFfmpegBinary, runFfmpeg } from '../ffmpeg-bin';
 import { lastFailureLine } from './failure-reason';
 import { videoInputArgs } from './finishing';
@@ -74,7 +75,8 @@ export async function failureWithKeptVideo(failure: unknown, options: KeepRender
   if (!kept || options.signal.aborted) return failure;
   const failureText = failure instanceof Error ? failure.message : String(failure);
   log.warn('The step that failed after the render, in full', { jobId: options.jobId, error: failureText });
-  const reason = lastFailureLine(failureText);
+  // A full drive is said several lines above ffmpeg's last one, and the queue must still see it.
+  const reason = isDiskFull(failureText) ? 'No space left on device' : lastFailureLine(failureText);
   const keptNote = kept.hasSound ? 'The rendered video was kept' : 'The rendered video was kept, without its sound';
   const stopped = reason ? `The export stopped at its last step: ${reason}` : 'The export stopped at its last step.';
   return new Error(`${keptNote}: ${kept.path}\n\n${stopped}`, { cause: failure });
