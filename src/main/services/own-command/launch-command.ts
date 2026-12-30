@@ -1,7 +1,8 @@
 // Starts an own-command job's program with no shell (T36). On Windows it runs
 // inside a job object through job-object-script.ts (priority, CPU cap and
 // tree kill for everything it starts); elsewhere in its own process group at
-// a lowered priority (no CPU cap there), and kill ends the group.
+// a lowered priority (no CPU cap there), and kill ends the group. The group
+// also ends when the program does, as closing the job object does on Windows.
 
 import { spawn, type ChildProcess } from 'child_process';
 import os from 'os';
@@ -72,16 +73,22 @@ export function launchCommand(spec: LaunchSpec): LaunchedCommand {
   } catch {
     // Ended already; the exit is reported below.
   }
+  const endGroup = () => {
+    try {
+      if (child.pid) process.kill(-child.pid, 'SIGKILL');
+    } catch {
+      // Already gone.
+    }
+  };
+  // On 'exit', not 'close': a child left behind can hold the output open.
+  child.once('exit', endGroup);
   return {
     stdout: child.stdout as Readable,
     stderr: child.stderr as Readable,
     exited: exitOf(child),
+    // Not after the program ended: the group is gone, and its number can be reused.
     kill: () => {
-      try {
-        if (child.pid) process.kill(-child.pid, 'SIGKILL');
-      } catch {
-        // Already gone.
-      }
+      if (child.exitCode === null && child.signalCode === null) endGroup();
     },
   };
 }
