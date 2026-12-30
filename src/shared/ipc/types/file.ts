@@ -75,6 +75,8 @@ export interface FileImportRequest {
 export interface FileImportResponse {
   importedFiles: string[];
   error?: string;
+  /** Picked files still in iCloud, not copied; offered again on "Try again". */
+  notDownloaded?: string[];
 }
 
 // ─── File rename ───

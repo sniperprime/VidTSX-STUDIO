@@ -5,6 +5,7 @@ import { getProjectsDir } from '../utils/paths';
 import { showSaveDialogForSender } from '../utils/save-dialog';
 import { ensureLibraryRoot, getConfiguredLibraryRoot, getLibraryRoot, libraryRelPathOf } from '../services/library/library-paths';
 import { libraryListError } from '../services/library/library-access-error';
+import { importFilesInto } from '../services/library/file-import';
 import type {
   FileListRequest,
   FileListResponse,
@@ -187,34 +188,9 @@ export async function handleFileImport(
 ): Promise<FileImportResponse> {
   try {
     const targetDir = data.targetFolder ?? getProjectsDir();
-    const importedFiles: string[] = [];
-
-    for (const sourcePath of data.sourcePaths) {
-      const fileName = path.basename(sourcePath);
-      const destPath = path.join(targetDir, fileName);
-
-      // Check if file already exists, add suffix if needed
-      let finalPath = destPath;
-      let counter = 1;
-      while (true) {
-        try {
-          await fs.access(finalPath);
-          // File exists, try with a number suffix
-          const ext = path.extname(fileName);
-          const base = path.basename(fileName, ext);
-          finalPath = path.join(targetDir, `${base}_${counter}${ext}`);
-          counter++;
-        } catch {
-          // File doesn't exist, we can use this path
-          break;
-        }
-      }
-
-      await fs.copyFile(sourcePath, finalPath);
-      importedFiles.push(finalPath);
-    }
-
-    return { importedFiles };
+    const unreadable = libraryListError(getConfiguredLibraryRoot(), targetDir);
+    if (unreadable) return { importedFiles: [], error: unreadable };
+    return await importFilesInto(data.sourcePaths, targetDir);
   } catch (err) {
     const error = err instanceof Error ? err.message : 'Failed to import files';
     return { importedFiles: [], error };

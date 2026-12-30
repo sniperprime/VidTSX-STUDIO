@@ -17,6 +17,7 @@ import { AssetGrid } from './AssetGrid';
 import { AssetSearchBar } from './AssetSearchBar';
 import { AssetDetailsPanel } from './AssetDetailsPanel';
 import { DescribeNote } from './DescribeNote';
+import { NotDownloadedNote } from './NotDownloadedNote';
 import { DescribeProgress } from './DescribeProgress';
 import { DescribeConsentDialog } from './DescribeConsentDialog';
 import { OrganizeDialog } from './OrganizeDialog';
@@ -73,7 +74,7 @@ function AssetLibraryContent({ onUnreadable }: { onUnreadable: () => Promise<voi
   const organize = useLibraryOrganize(() => void onChanged());
   const [pendingDescribe, setPendingDescribe] = useState<string[] | null>(null);
 
-  const { importFiles, createFolder, renameNode, moveNode, deleteNode } = useAssetActions({
+  const { importFiles, createFolder, renameNode, moveNode, deleteNode, waiting, retryImport, dismissWaiting } = useAssetActions({
     currentPath,
     onChanged,
   });
@@ -291,6 +292,9 @@ function AssetLibraryContent({ onUnreadable }: { onUnreadable: () => Promise<voi
           organizeBusy={organize.suggesting}
           describeCount={describeTargetPaths.length}
         />
+        {waiting && (
+          <NotDownloadedNote message={waiting.message} onRetry={() => void retryImport()} onDismiss={dismissWaiting} />
+        )}
         {showNote && describe.availability && !describe.availability.available && (
           <DescribeNote
             message={describe.availability.message}

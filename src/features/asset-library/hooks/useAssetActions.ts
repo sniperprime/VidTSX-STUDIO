@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { useToast } from '@renderer/contexts/ToastContext';
 
 interface UseAssetActionsParams {
@@ -8,6 +8,20 @@ interface UseAssetActionsParams {
 
 export function useAssetActions({ currentPath, onChanged }: UseAssetActionsParams) {
   const { showToast } = useToast();
+  // Picked files still in iCloud, and the folder they were meant for.
+  const [waiting, setWaiting] = useState<{ message: string; paths: string[]; folder: string } | null>(null);
+
+  const importPaths = useCallback(async (sourcePaths: string[], targetFolder: string) => {
+    const res = await window.api.fileImport({ sourcePaths, targetFolder });
+    setWaiting(res.notDownloaded ? { message: res.error ?? '', paths: res.notDownloaded, folder: targetFolder } : null);
+    if (res.error && !res.notDownloaded) {
+      showToast(res.error, 'error');
+      return;
+    }
+    if (res.importedFiles.length === 0) return;
+    showToast(`Imported ${res.importedFiles.length} file${res.importedFiles.length === 1 ? '' : 's'}`, 'success');
+    await onChanged();
+  }, [onChanged, showToast]);
 
   const importFiles = useCallback(async () => {
     const dialog = await window.api.dialogOpen({
@@ -15,17 +29,14 @@ export function useAssetActions({ currentPath, onChanged }: UseAssetActionsParam
       filters: [{ name: 'All Files', extensions: ['*'] }],
     });
     if (dialog.canceled || dialog.filePaths.length === 0) return;
-    const res = await window.api.fileImport({
-      sourcePaths: dialog.filePaths,
-      targetFolder: currentPath,
-    });
-    if (res.error) {
-      showToast(res.error, 'error');
-      return;
-    }
-    showToast(`Imported ${res.importedFiles.length} file${res.importedFiles.length === 1 ? '' : 's'}`, 'success');
-    await onChanged();
-  }, [currentPath, onChanged, showToast]);
+    await importPaths(dialog.filePaths, currentPath);
+  }, [currentPath, importPaths]);
+
+  const retryImport = useCallback(async () => {
+    if (waiting) await importPaths(waiting.paths, waiting.folder);
+  }, [waiting, importPaths]);
+
+  const dismissWaiting = useCallback(() => setWaiting(null), []);
 
   const createFolder = useCallback(async (name: string) => {
     const trimmed = name.trim();
@@ -70,5 +81,5 @@ export function useAssetActions({ currentPath, onChanged }: UseAssetActionsParam
     await onChanged();
   }, [onChanged, showToast]);
 
-  return { importFiles, createFolder, renameNode, moveNode, deleteNode };
+  return { importFiles, createFolder, renameNode, moveNode, deleteNode, waiting, retryImport, dismissWaiting };
 }
