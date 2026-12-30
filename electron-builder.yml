@@ -408,9 +408,25 @@ mac:
     # Apple Silicon only: onnxruntime-node ships no darwin/x64 binary.
     - target: dmg
       arch: [arm64]
+    - target: zip
+      arch: [arm64]
   # The bundled ffmpeg needs macOS 15.
   minimumSystemVersion: '15.0'
+  category: public.app-category.video
   icon: resources/icon.icns
+  # Signing and notarization (docs: developer.apple.com, "Notarizing macOS
+  # software"). Without a Developer ID certificate electron-builder skips signing;
+  # without the APPLE_* variables it skips notarization. -c.mac.identity=null
+  # turns signing off. No account detail belongs in this file.
+  hardenedRuntime: true
+  gatekeeperAssess: false
+  entitlements: resources/entitlements.mac.plist
+  entitlementsInherit: resources/entitlements.mac.plist
+  notarize: true
+  # Claude ships signed by Anthropic with the hardened runtime and its own
+  # entitlements; signing it again would replace them with ours.
+  signIgnore:
+    - "claude-agent-sdk-darwin-arm64/claude$"
   # The menu bar icon (platform/tray-icon.ts). Added to the shared extraResources.
   extraResources:
     - from: resources/icons
