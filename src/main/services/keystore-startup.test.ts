@@ -86,7 +86,7 @@ vi.mock('../../transcription-engine', async () => {
   };
 });
 
-import { closeDb, getDb, migrateSensitiveSettings } from './settings-db';
+import { closeDb, getDb, getValue, migrateSensitiveSettings, setValue } from './settings-db';
 import { migrateProviderSettings, migrateSettings } from './settings-migrate';
 import { initLLMEngine } from './llm-init';
 import { initSttEngine } from './stt/stt-init';
@@ -169,6 +169,41 @@ describe('startup on macOS without the Keychain', () => {
     expect(rawValue('whisperModel')).toBe('"small"');
     expect(rawValue('llmProviders')).toBeUndefined();
     expect(h.renamed).toEqual([]);
+  });
+
+  const LEGACY = JSON.stringify({ whisperModel: 'small', llmProviders: [{ id: 'kimi', apiKey: 'sk-kimi' }] });
+
+  it('a later start with the Keychain brings the keys from settings.json and keeps newer settings', async () => {
+    h.legacyJson = LEGACY;
+    await startUp();
+    setValue('whisperModel', 'medium');
+    h.available = true;
+    await startUp();
+    expect(rawValue('llmProviders')).toContain('enc.v1:');
+    expect(getValue<{ id: string; apiKey: string }[]>('llmProviders')).toContainEqual(
+      expect.objectContaining({ id: 'kimi', apiKey: 'sk-kimi' }),
+    );
+    expect(getValue('whisperModel')).toBe('medium');
+    expect(h.renamed).toHaveLength(1);
+    expect(rawValue('macLegacyKeysPending')).toBeUndefined();
+  });
+
+  it('a second refused start changes nothing and keeps the file', async () => {
+    h.legacyJson = LEGACY;
+    await startUp();
+    await startUp();
+    expect(rawValue('llmProviders')).toBeUndefined();
+    expect(h.renamed).toEqual([]);
+  });
+
+  it('keys saved since the refusal are not replaced by the old file', async () => {
+    h.legacyJson = LEGACY;
+    await startUp();
+    h.available = true;
+    setValue('llmProviders', [{ id: 'kimi', apiKey: 'sk-newer' }]);
+    await startUp();
+    expect(getValue<{ apiKey: string }[]>('llmProviders')).toContainEqual(expect.objectContaining({ apiKey: 'sk-newer' }));
+    expect(h.renamed).toHaveLength(1);
   });
 });
 

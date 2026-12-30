@@ -14,10 +14,20 @@ function legacySettingsPath(): string {
   return path.join(app.getPath('userData'), 'settings.json');
 }
 
+/** Set while settings.json still holds keys the Keychain refused to take. */
+const KEYS_PENDING = 'macLegacyKeysPending';
+
+const onlyKeys = (entries: Record<string, unknown>, wanted: (key: string) => boolean) =>
+  Object.fromEntries(Object.entries(entries).filter(([key]) => wanted(key)));
+
+/** A key with no stored value: what was saved since is never replaced. */
+const isAbsent = (key: string) => getValue(key) === undefined && !isStoredValueUnreadable(key);
+
 /**
  * One-shot import of settings.json into SQLite. Safe to call on every launch.
  * Skips the import when the DB already has rows, then renames the JSON to a
- * backup so we don't reimport even if a user re-creates the file.
+ * backup so we don't reimport even if a user re-creates the file. The one
+ * exception: keys the macOS Keychain refused are tried again on later starts.
  */
 export async function migrateSettings(): Promise<void> {
   const filePath = legacySettingsPath();
@@ -32,7 +42,9 @@ export async function migrateSettings(): Promise<void> {
   const db = getDb();
   const count = (db.prepare('SELECT COUNT(*) AS n FROM app_settings').get() as { n: number }).n;
 
-  if (count > 0) {
+  const keysPending = getValue<boolean>(KEYS_PENDING) === true;
+
+  if (count > 0 && !keysPending) {
     // DB already populated — retire the legacy file so nothing re-imports.
     await backupFile(filePath);
     return;
@@ -53,14 +65,16 @@ export async function migrateSettings(): Promise<void> {
     return;
   }
 
-  const entries = parsed as Record<string, unknown>;
+  const file = parsed as Record<string, unknown>;
+  const entries = keysPending ? onlyKeys(file, (key) => isProtectedKey(key) && isAbsent(key)) : file;
   if (!(await saveUnlessKeystoreRefuses(() => setValues(entries)))) {
     // macOS without the Keychain: bring the other settings, and leave the file
     // under its own name, because the keys in it were not imported.
-    setValues(Object.fromEntries(Object.entries(entries).filter(([key]) => !isProtectedKey(key))));
-    log.warn('Imported legacy settings without the provider keys');
+    if (!keysPending) setValues({ ...onlyKeys(file, (key) => !isProtectedKey(key)), [KEYS_PENDING]: true });
+    log.warn('Legacy provider keys were not imported');
     return;
   }
+  if (keysPending) setValue(KEYS_PENDING, undefined);
   log.info('Imported legacy settings into SQLite', { keys: Object.keys(entries).length });
 
   await backupFile(filePath);
