@@ -1,6 +1,8 @@
 import { app, BrowserWindow, shell } from 'electron';
 import type { AppGetInfoResponse, AppGetIsDevResponse, AppOpenExternalRequest, AppOpenExternalResponse, AppPendingPackageKindResponse } from '../../shared/ipc/types';
+import { LINK_REFUSED_MESSAGE, safeExternalUrl } from '../platform/navigation-guard';
 import { pendingPackageKind } from '../services/packages/pending-open';
+import { logger } from '../utils/logger';
 
 export async function handleAppGetInfo(
   event: Electron.IpcMainInvokeEvent
@@ -30,7 +32,12 @@ export async function handleAppOpenExternal(
   data: AppOpenExternalRequest
 ): Promise<AppOpenExternalResponse> {
   try {
-    await shell.openExternal(data.url);
+    const url = safeExternalUrl(data?.url);
+    if (!url) {
+      logger.warn('Refused to open a link');
+      return { success: false, error: LINK_REFUSED_MESSAGE };
+    }
+    await shell.openExternal(url);
     return { success: true };
   } catch (error) {
     return {
