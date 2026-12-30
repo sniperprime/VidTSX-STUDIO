@@ -269,6 +269,18 @@ describe('installSdCli — one install at a time', () => {
     await expect(installSdCli()).rejects.toThrow(/Windows only/);
     expect(h.enqueueDownload).not.toHaveBeenCalled();
   });
+
+  it('downloads nothing on macOS (SEC-05: no program to verify or run there)', async () => {
+    setPlatform('darwin');
+    await expect(installSdCli()).rejects.toThrow(/not available on Mac/);
+    expect(h.enqueueDownload).not.toHaveBeenCalled();
+  });
+
+  it('pins a full SHA-256 for every file of every build', () => {
+    const assets = Object.values(SDCLI_BUILDS).flatMap((build) => build.assets);
+    expect(assets.length).toBeGreaterThan(0);
+    for (const asset of assets) expect(asset.sha256, asset.fileName).toMatch(/^[0-9a-f]{64}$/);
+  });
 });
 
 describe('sdCliInstallNeeded', () => {
