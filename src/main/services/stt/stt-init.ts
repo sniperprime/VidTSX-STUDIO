@@ -9,6 +9,8 @@ import {
   toSttProviderConfig,
 } from '../../../transcription-engine';
 import { getProviderCredentials, getSttProviders, saveSttProviders } from '../settings';
+import { isStoredValueUnreadable } from '../settings-db';
+import { saveUnlessKeystoreRefuses } from '../../platform/key-storage';
 import { logEngine } from '../../../logging/log-engine';
 
 const log = logEngine.createLogger('SttInit');
@@ -26,8 +28,9 @@ export async function initSttEngine(): Promise<void> {
       const config = toSttProviderConfig(preset);
       configs = preset.type === 'local-whisper' ? [config, ...configs] : [...configs, config];
     }
-    if (configs !== providers) {
-      await saveSttProviders(configs, activeProvider);
+    // Not over a list the Keychain cannot open: it would replace the saved one.
+    if (configs !== providers && !isStoredValueUnreadable('sttProviders')) {
+      await saveUnlessKeystoreRefuses(() => saveSttProviders(configs, activeProvider));
     }
 
     // Drop previously-registered remote providers whose key was removed.

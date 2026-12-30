@@ -5,7 +5,8 @@ import type { ProviderConfig } from '../../engine/types';
 import type { ImageProviderConfig } from '../../image-engine';
 import type { ProviderCredentials } from '../../shared/ipc/types/provider-keys';
 import { logEngine } from '../../logging/log-engine';
-import { getDb, getValue, setValue, setValues } from './settings-db';
+import { getDb, getValue, isProtectedKey, isStoredValueUnreadable, setValue, setValues } from './settings-db';
+import { saveUnlessKeystoreRefuses } from '../platform/key-storage';
 
 const log = logEngine.createLogger('settings-migrate');
 
@@ -53,7 +54,13 @@ export async function migrateSettings(): Promise<void> {
   }
 
   const entries = parsed as Record<string, unknown>;
-  setValues(entries);
+  if (!(await saveUnlessKeystoreRefuses(() => setValues(entries)))) {
+    // macOS without the Keychain: bring the other settings, and leave the file
+    // under its own name, because the keys in it were not imported.
+    setValues(Object.fromEntries(Object.entries(entries).filter(([key]) => !isProtectedKey(key))));
+    log.warn('Imported legacy settings without the provider keys');
+    return;
+  }
   log.info('Imported legacy settings into SQLite', { keys: Object.keys(entries).length });
 
   await backupFile(filePath);
@@ -70,7 +77,8 @@ export async function migrateSettings(): Promise<void> {
 export async function migrateProviderSettings(): Promise<void> {
   // 1. Harvest legacy keys into providerCredentials (never overwrite existing).
   const existing = getValue<ProviderCredentials>('providerCredentials');
-  if (!existing) {
+  // Unreadable is not the same as missing: seeding would write over the keys.
+  if (!existing && !isStoredValueUnreadable('providerCredentials')) {
     const llmProviders = getValue<ProviderConfig[]>('llmProviders') ?? [];
     const imageProviders = getValue<ImageProviderConfig[]>('imageProviders') ?? [];
 
@@ -83,11 +91,12 @@ export async function migrateProviderSettings(): Promise<void> {
     const falKey = imageProviders.find((p) => p.type === 'fal' && p.apiKey)?.apiKey;
     if (falKey) credentials.fal = falKey;
 
-    setValue('providerCredentials', credentials);
-    log.info('Seeded providerCredentials from legacy provider configs', {
-      openrouter: !!credentials.openrouter,
-      fal: !!credentials.fal,
-    });
+    if (await saveUnlessKeystoreRefuses(() => setValue('providerCredentials', credentials))) {
+      log.info('Seeded providerCredentials from legacy provider configs', {
+        openrouter: !!credentials.openrouter,
+        fal: !!credentials.fal,
+      });
+    }
   }
 
   // 2. Remove persisted VidTSX image providers.
@@ -99,11 +108,13 @@ export async function migrateProviderSettings(): Promise<void> {
     const nextActive = activeStillExists
       ? active
       : (filtered.find((p) => p.enabled)?.id ?? filtered[0]?.id);
-    setValues({ imageProviders: filtered, imageActiveProvider: nextActive });
-    log.info('Removed VidTSX image provider rows from settings', {
-      removed: imageProviders.length - filtered.length,
-      nextActive,
-    });
+    const rows = { imageProviders: filtered, imageActiveProvider: nextActive };
+    if (await saveUnlessKeystoreRefuses(() => setValues(rows))) {
+      log.info('Removed VidTSX image provider rows from settings', {
+        removed: imageProviders.length - filtered.length,
+        nextActive,
+      });
+    }
   }
 }
 

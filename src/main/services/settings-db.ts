@@ -3,6 +3,7 @@ import { app, safeStorage } from 'electron';
 import { mkdirSync } from 'fs';
 import path from 'path';
 import { logEngine } from '../../logging/log-engine';
+import { KeyStorageError, requiresKeystore } from '../platform/key-storage';
 
 const log = logEngine.createLogger('settings-db');
 
@@ -10,7 +11,8 @@ let db: Database.Database | null = null;
 
 /**
  * Settings whose values carry API keys — encrypted at rest via the OS
- * keystore (DPAPI on Windows) when available (PLAN.md safeStorage / Q4).
+ * keystore (DPAPI on Windows) when available (PLAN.md safeStorage / Q4). On
+ * macOS (the Keychain) they are never written without it (platform/key-storage).
  * Encryption is per-OS-user: a settings.db copied to another machine or
  * Windows profile loses these values (they read back as unset, never as
  * garbage). Plaintext rows from older installs stay readable and are
@@ -37,18 +39,33 @@ function encryptionAvailable(): boolean {
   }
 }
 
-/** JSON-encode a value for storage, encrypting sensitive keys when possible. */
-function encodeValue(key: string, value: unknown): string {
+export function isProtectedKey(key: string): boolean {
+  return ENCRYPTED_KEYS.has(key);
+}
+
+/**
+ * JSON-encode a value for storage, encrypting sensitive keys when possible.
+ * Throws KeyStorageError where a sensitive key may not be stored in plaintext.
+ */
+function encodeValue(key: string, value: unknown, platform: NodeJS.Platform): string {
   const json = JSON.stringify(value);
-  if (!ENCRYPTED_KEYS.has(key) || !encryptionAvailable()) return json;
+  if (!ENCRYPTED_KEYS.has(key)) return json;
+  if (!encryptionAvailable()) {
+    if (!requiresKeystore(platform)) return json;
+    log.warn(`Setting "${key}" was not saved: the key store is unavailable`);
+    throw new KeyStorageError();
+  }
   try {
     const cipher = safeStorage.encryptString(json).toString('base64');
     return JSON.stringify(ENC_PREFIX + cipher);
   } catch (err) {
+    const detail = { err: err instanceof Error ? err.message : String(err) };
+    if (requiresKeystore(platform)) {
+      log.warn(`Setting "${key}" was not saved: encrypting it failed`, detail);
+      throw new KeyStorageError();
+    }
     // Never lose the value over a keystore hiccup — store plaintext, as before.
-    log.warn(`Encrypting setting "${key}" failed — storing plaintext`, {
-      err: err instanceof Error ? err.message : String(err),
-    });
+    log.warn(`Encrypting setting "${key}" failed — storing plaintext`, detail);
     return json;
   }
 }
@@ -114,6 +131,28 @@ export function closeDb(): void {
 }
 
 /**
+ * True on macOS when a key is stored encrypted and cannot be read now (the
+ * Keychain was refused). The app must not put a default in its place.
+ */
+export function isStoredValueUnreadable(key: string, platform: NodeJS.Platform = process.platform): boolean {
+  if (!requiresKeystore(platform) || !ENCRYPTED_KEYS.has(key)) return false;
+  const row = getDb().prepare('SELECT value FROM app_settings WHERE key = ?').get(key) as
+    | { value: string }
+    | undefined;
+  if (!row) return false;
+  try {
+    return decodeParsed(key, JSON.parse(row.value)) === undefined;
+  } catch {
+    return false;
+  }
+}
+
+/** Deleting a key that cannot be read would destroy it for good. */
+function assertDeletable(key: string, platform: NodeJS.Platform): void {
+  if (isStoredValueUnreadable(key, platform)) throw new KeyStorageError();
+}
+
+/**
  * Read one setting. Values are always JSON-encoded — callers get back the
  * decoded value (string/number/boolean/array/object) or `undefined` if the
  * key is missing or the stored JSON is malformed.
@@ -150,9 +189,10 @@ export function getAllValues(): Record<string, unknown> {
 }
 
 /** Upsert one value. Passing `undefined` deletes the key. */
-export function setValue(key: string, value: unknown): void {
+export function setValue(key: string, value: unknown, platform: NodeJS.Platform = process.platform): void {
   const database = getDb();
   if (value === undefined) {
+    assertDeletable(key, platform);
     database.prepare('DELETE FROM app_settings WHERE key = ?').run(key);
     return;
   }
@@ -161,24 +201,30 @@ export function setValue(key: string, value: unknown): void {
       `INSERT INTO app_settings (key, value) VALUES (?, ?)
        ON CONFLICT(key) DO UPDATE SET value = excluded.value`
     )
-    .run(key, encodeValue(key, value));
+    .run(key, encodeValue(key, value, platform));
 }
 
 /** Upsert multiple values atomically. */
-export function setValues(entries: Record<string, unknown>): void {
+export function setValues(entries: Record<string, unknown>, platform: NodeJS.Platform = process.platform): void {
   const database = getDb();
+  // Every value is encoded first: a refused one must leave all of them as they were.
+  const encoded = Object.entries(entries).map(([key, value]) => {
+    if (value !== undefined) return { key, text: encodeValue(key, value, platform) };
+    assertDeletable(key, platform);
+    return { key, text: null };
+  });
   const upsert = database.prepare(
     `INSERT INTO app_settings (key, value) VALUES (?, ?)
      ON CONFLICT(key) DO UPDATE SET value = excluded.value`
   );
   const remove = database.prepare('DELETE FROM app_settings WHERE key = ?');
-  const txn = database.transaction((obj: Record<string, unknown>) => {
-    for (const [k, v] of Object.entries(obj)) {
-      if (v === undefined) remove.run(k);
-      else upsert.run(k, encodeValue(k, v));
+  const txn = database.transaction((rows: typeof encoded) => {
+    for (const { key, text } of rows) {
+      if (text === null) remove.run(key);
+      else upsert.run(key, text);
     }
   });
-  txn(entries);
+  txn(encoded);
 }
 
 /**
@@ -187,7 +233,7 @@ export function setValues(entries: Record<string, unknown>): void {
  * keystore is unavailable or every row is already encrypted. Call after app
  * ready (safeStorage requirement).
  */
-export function migrateSensitiveSettings(): void {
+export function migrateSensitiveSettings(platform: NodeJS.Platform = process.platform): void {
   if (!encryptionAvailable()) return;
   const database = getDb();
   let migrated = 0;
@@ -200,10 +246,11 @@ export function migrateSensitiveSettings(): void {
       const parsed = JSON.parse(row.value) as unknown;
       const alreadyEncrypted = typeof parsed === 'string' && parsed.startsWith(ENC_PREFIX);
       if (alreadyEncrypted || parsed === undefined) continue;
-      setValue(key, parsed);
+      setValue(key, parsed, platform);
       migrated += 1;
     } catch {
-      // Malformed row — leave it; getValue treats it as unset anyway.
+      // A malformed row is left (getValue treats it as unset), and so is a row
+      // the key store refused to encrypt (already logged by encodeValue).
     }
   }
   if (migrated > 0) {

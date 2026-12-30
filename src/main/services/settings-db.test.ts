@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const crypto = vi.hoisted(() => ({
   available: true,
+  encryptThrows: false,
 }));
 
 vi.mock('electron', () => ({
@@ -18,7 +19,10 @@ vi.mock('electron', () => ({
     isEncryptionAvailable: () => crypto.available,
     // Reversible stand-in for DPAPI: prefix + base64, so a wrong-profile
     // "decrypt" of garbage still throws like the real thing.
-    encryptString: (plain: string) => Buffer.from(`sealed:${plain}`, 'utf8'),
+    encryptString: (plain: string) => {
+      if (crypto.encryptThrows) throw new Error('keystore hiccup');
+      return Buffer.from(`sealed:${plain}`, 'utf8');
+    },
     decryptString: (buf: Buffer) => {
       const s = buf.toString('utf8');
       if (!s.startsWith('sealed:')) throw new Error('bad ciphertext');
@@ -68,7 +72,17 @@ vi.mock('better-sqlite3', () => {
   return { default: FakeDatabase };
 });
 
-import { closeDb, getAllValues, getDb, getValue, migrateSensitiveSettings, setValue, setValues } from './settings-db';
+import { KeyStorageError } from '../platform/key-storage';
+import {
+  closeDb,
+  getAllValues,
+  getDb,
+  getValue,
+  isStoredValueUnreadable,
+  migrateSensitiveSettings,
+  setValue,
+  setValues,
+} from './settings-db';
 
 const CREDS = { openrouter: 'sk-or-test', assemblyai: 'aai-test' };
 
@@ -82,6 +96,7 @@ function rawValue(key: string): string | undefined {
 
 beforeEach(() => {
   crypto.available = true;
+  crypto.encryptThrows = false;
 });
 
 afterEach(() => {
@@ -141,10 +156,10 @@ describe('settings-db encryption at rest', () => {
 
   it('falls back to plaintext when the keystore is unavailable (never loses data)', () => {
     crypto.available = false;
-    setValue('providerCredentials', CREDS);
+    setValue('providerCredentials', CREDS, 'win32');
     expect(rawValue('providerCredentials')).toContain('sk-or-test');
     expect(getValue('providerCredentials')).toEqual(CREDS);
-    migrateSensitiveSettings(); // no-op, no throw
+    migrateSensitiveSettings('win32'); // no-op, no throw
     expect(rawValue('providerCredentials')).toContain('sk-or-test');
   });
 
@@ -164,5 +179,84 @@ describe('settings-db encryption at rest', () => {
     const all = getAllValues();
     expect(all.providerCredentials).toEqual(CREDS);
     expect(all.whisperModel).toBe('base');
+  });
+});
+
+/** A row written by hand, as an older install or another user would leave it. */
+function seedRow(key: string, text: string): void {
+  getDb().prepare('INSERT INTO app_settings (key, value) VALUES (?, ?)').run(key, text);
+}
+
+const UNREADABLE = JSON.stringify('enc.v1:' + Buffer.from('not-sealed').toString('base64'));
+
+describe.each([
+  ['the keystore is unavailable', () => (crypto.available = false)],
+  ['encrypting fails', () => (crypto.encryptThrows = true)],
+])('on macOS when %s (SEC-04)', (_name, breakKeystore) => {
+  beforeEach(() => {
+    breakKeystore();
+  });
+
+  it.each(['providerCredentials', 'llmProviders', 'imageProviders', 'sttProviders', 'doorToken'])(
+    'refuses to save %s and writes no row',
+    (key) => {
+      expect(() => setValue(key, { apiKey: 'sk-secret' }, 'darwin')).toThrow(KeyStorageError);
+      expect(rawValue(key)).toBeUndefined();
+    },
+  );
+
+  it('keeps the value stored before', () => {
+    seedRow('providerCredentials', JSON.stringify(CREDS));
+    expect(() => setValue('providerCredentials', { fal: 'fal-new' }, 'darwin')).toThrow(KeyStorageError);
+    expect(rawValue('providerCredentials')).toBe(JSON.stringify(CREDS));
+    expect(getValue('providerCredentials')).toEqual(CREDS);
+  });
+
+  it('writes none of a multi-key save, even the keys listed before the refused one', () => {
+    expect(() =>
+      setValues({ whisperModel: 'base', llmProviders: [{ id: 'kimi', apiKey: 'sk-kimi' }] }, 'darwin'),
+    ).toThrow(KeyStorageError);
+    expect(rawValue('whisperModel')).toBeUndefined();
+    expect(rawValue('llmProviders')).toBeUndefined();
+  });
+
+  it('still saves ordinary settings', () => {
+    setValue('whisperModel', 'base', 'darwin');
+    expect(rawValue('whisperModel')).toBe('"base"');
+  });
+
+  it('migration leaves a plaintext row as it is and does not throw', () => {
+    seedRow('providerCredentials', JSON.stringify(CREDS));
+    expect(() => migrateSensitiveSettings('darwin')).not.toThrow();
+    expect(rawValue('providerCredentials')).toBe(JSON.stringify(CREDS));
+  });
+});
+
+describe('a stored key that cannot be read', () => {
+  it('is reported on macOS, not on Windows', () => {
+    seedRow('providerCredentials', UNREADABLE);
+    expect(isStoredValueUnreadable('providerCredentials', 'darwin')).toBe(true);
+    expect(isStoredValueUnreadable('providerCredentials', 'win32')).toBe(false);
+  });
+
+  it('is not reported for a missing, plaintext or readable row', () => {
+    expect(isStoredValueUnreadable('providerCredentials', 'darwin')).toBe(false);
+    seedRow('llmProviders', '[]');
+    expect(isStoredValueUnreadable('llmProviders', 'darwin')).toBe(false);
+    setValue('providerCredentials', CREDS, 'darwin');
+    expect(isStoredValueUnreadable('providerCredentials', 'darwin')).toBe(false);
+  });
+
+  it('is not deleted on macOS', () => {
+    seedRow('providerCredentials', UNREADABLE);
+    expect(() => setValue('providerCredentials', undefined, 'darwin')).toThrow(KeyStorageError);
+    expect(() => setValues({ providerCredentials: undefined }, 'darwin')).toThrow(KeyStorageError);
+    expect(rawValue('providerCredentials')).toBe(UNREADABLE);
+  });
+
+  it('can be replaced by a new key while encrypting works', () => {
+    seedRow('providerCredentials', UNREADABLE);
+    setValue('providerCredentials', CREDS, 'darwin');
+    expect(getValue('providerCredentials')).toEqual(CREDS);
   });
 });

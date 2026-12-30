@@ -9,6 +9,7 @@ import {
   setLlmDefaultModelMigrated,
 } from './settings';
 import { migrateLegacyDefaultModels } from './llm-default-model-migration';
+import { saveUnlessKeystoreRefuses } from '../platform/key-storage';
 import { logEngine } from '../../logging/log-engine';
 
 const log = logEngine.createLogger('LLMInit');
@@ -38,7 +39,8 @@ export async function initLLMEngine(): Promise<void> {
         await setLlmDefaultModelMigrated();
       }
       if (migrated) {
-        await saveLlmProviders(settings.llmProviders, settings.llmActiveProvider ?? '');
+        const providers = settings.llmProviders;
+        await saveUnlessKeystoreRefuses(() => saveLlmProviders(providers, settings.llmActiveProvider ?? ''));
       }
 
       const credentials = await getProviderCredentials();
