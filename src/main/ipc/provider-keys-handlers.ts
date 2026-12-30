@@ -19,6 +19,7 @@ import { initLLMEngine } from '../services/llm-init';
 import { initSttEngine } from '../services/stt/stt-init';
 import { decisionsKeysChanged } from '../services/decisions/decision-runtime';
 import { logEngine } from '../../logging/log-engine';
+import { KeyStorageError } from '../platform/key-storage';
 
 const log = logEngine.createLogger('ProviderKeys');
 
@@ -47,6 +48,16 @@ export async function handleProviderKeysGet(): Promise<ProviderKeysGetResponse> 
       error: err instanceof Error ? err.message : String(err),
     };
   }
+}
+
+/** A refused save changed nothing: report the keys that are stored, not "none". */
+async function refusedSave(error: string): Promise<ProviderKeysSaveResponse> {
+  return {
+    success: false,
+    hasKeys: toHasKeys(await getProviderCredentials()),
+    cloudflareAccountId: await getCloudflareAccountId(),
+    error,
+  };
 }
 
 export async function handleProviderKeysSave(
@@ -82,6 +93,7 @@ export async function handleProviderKeysSave(
       cloudflareAccountId: await getCloudflareAccountId(),
     };
   } catch (err) {
+    if (err instanceof KeyStorageError) return refusedSave(err.message);
     return {
       success: false,
       hasKeys: { ...NO_KEYS },

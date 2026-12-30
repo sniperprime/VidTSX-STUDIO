@@ -10,12 +10,14 @@ const m = vi.hoisted(() => ({
   stored: {} as Record<string, string>,
   logged: [] as unknown[],
   keysChanged: null as null | (() => Promise<void>),
+  refuse: false,
 }));
 const step = (name: string) => vi.fn(async () => { calls.push(name); });
 
 vi.mock('../services/settings', () => ({
   getProviderCredentials: async () => ({ ...m.stored }),
   saveProviderCredentials: async (keys: Record<string, string>, clear?: string[]) => {
+    if (m.refuse) throw new KeyStorageError();
     Object.assign(m.stored, keys);
     for (const id of clear ?? []) delete m.stored[id];
     return { ...m.stored };
@@ -45,12 +47,14 @@ vi.mock('../../logging/log-engine', () => ({
 }));
 
 const { handleProviderKeysSave } = await import('./provider-keys-handlers');
+const { KeyStorageError, KEY_STORAGE_MESSAGE } = await import('../platform/key-storage');
 const EVENT = {} as IpcMainInvokeEvent;
 
 beforeEach(() => {
   calls.length = 0;
   m.logged.length = 0;
   m.keysChanged = null;
+  m.refuse = false;
   for (const id of Object.keys(m.stored)) delete m.stored[id];
 });
 
@@ -74,5 +78,17 @@ describe('handleProviderKeysSave → decisions', () => {
     const res = await handleProviderKeysSave(EVENT, { keys: { openrouter: FAKE_KEY } });
     expect(res).toMatchObject({ success: true, hasKeys: { openrouter: true } });
     expect(JSON.stringify(m.logged)).not.toContain(FAKE_KEY);
+  });
+});
+
+describe('handleProviderKeysSave when the Keychain refuses (SEC-04)', () => {
+  it('answers with a readable error, keeps reporting the saved keys, and logs no key', async () => {
+    m.stored.openrouter = 'sk-or-saved-before';
+    m.refuse = true;
+    const res = await handleProviderKeysSave(EVENT, { keys: { fal: FAKE_KEY } });
+    expect(res).toMatchObject({ success: false, error: KEY_STORAGE_MESSAGE, hasKeys: { openrouter: true, fal: false } });
+    expect(calls).toEqual([]);
+    expect(JSON.stringify([res, m.logged])).not.toContain(FAKE_KEY);
+    expect(JSON.stringify(res)).not.toContain('sk-or-saved-before');
   });
 });
