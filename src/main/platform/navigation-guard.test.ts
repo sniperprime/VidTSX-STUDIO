@@ -122,6 +122,8 @@ describe('attaching a webview (SEC-03)', () => {
 
   it.each([
     ['another site', { src: 'https://example.com' }],
+    ['another YouTube page', { src: 'https://www.youtube.com/watch?v=x', partition: 'persist:youtube-tester' }],
+    ['the YouTube redirector', { src: 'https://www.youtube.com/redirect?q=https://example.com', partition: 'persist:youtube-tester' }],
     ['YouTube over http', { src: 'http://www.youtube.com', partition: 'persist:youtube-tester' }],
     ['a look-alike host', { src: 'https://www.youtube.com.example.com', partition: 'persist:youtube-tester' }],
     ['a name before the host', { src: 'https://x@www.youtube.com', partition: 'persist:youtube-tester' }],

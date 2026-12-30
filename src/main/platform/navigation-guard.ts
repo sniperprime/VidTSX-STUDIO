@@ -9,7 +9,8 @@ export const LINK_REFUSED_MESSAGE = "This link can't be opened. Only web and ema
 const LINK_PROTOCOLS = ['https:', 'http:', 'mailto:'];
 /** The longest address Windows opens. */
 const MAX_LINK_LENGTH = 2081;
-const YOUTUBE_ORIGIN = 'https://www.youtube.com';
+/** The one address the YouTube webview may start on; it may move on from there. */
+const YOUTUBE_START = 'https://www.youtube.com/';
 const YOUTUBE_PARTITION = 'persist:youtube-tester';
 
 export type WebviewKind = 'youtube' | 'preview';
@@ -56,7 +57,7 @@ export function isAppPage(target: string, current: string, devServerUrl?: string
 export function webviewKind(src: string | undefined, partition: string | undefined, previewBaseUrl: string | null): WebviewKind | null {
   const url = parse(src);
   if (!url || url.username || url.password) return null;
-  if (url.origin === YOUTUBE_ORIGIN) return partition === YOUTUBE_PARTITION ? 'youtube' : null;
+  if (url.href === YOUTUBE_START) return partition === YOUTUBE_PARTITION ? 'youtube' : null;
   const preview = parse(previewBaseUrl);
   return preview && url.origin === preview.origin && url.pathname === '/preview' && !partition ? 'preview' : null;
 }
