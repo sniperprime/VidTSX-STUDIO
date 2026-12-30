@@ -1,14 +1,19 @@
 // Starts an own-command job's program with no shell (T36). On Windows it runs
 // inside a job object through job-object-script.ts (priority, CPU cap and
 // tree kill for everything it starts); elsewhere in its own process group at
-// a lowered priority (no CPU cap there), and kill ends the group. The group
-// also ends when the program does, as closing the job object does on Windows.
+// a lowered priority (no CPU cap there), and kill ends the whole tree. The
+// group also ends when the program does, as closing the job object does on
+// Windows.
 
 import { spawn, type ChildProcess } from 'child_process';
 import os from 'os';
 import type { Readable } from 'stream';
 import { encodedLauncher } from './job-object-script';
 import { windowsArgs } from './command-line';
+import { endCommandTree } from '../../platform/command-tree';
+
+/** How long the output may stay open after the program ended, outside Windows. */
+const OUTPUT_GRACE_MS = 2_000;
 
 export interface LaunchSpec {
   /** The resolved program file. */
@@ -80,15 +85,23 @@ export function launchCommand(spec: LaunchSpec): LaunchedCommand {
       // Already gone.
     }
   };
-  // On 'exit', not 'close': a child left behind can hold the output open.
-  child.once('exit', endGroup);
+  // On 'exit', not 'close': a child left behind can hold the output open. One
+  // that left the group still can, so the output is closed after a moment.
+  child.once('exit', () => {
+    endGroup();
+    const giveUp = setTimeout(() => {
+      child.stdout?.destroy();
+      child.stderr?.destroy();
+    }, OUTPUT_GRACE_MS);
+    child.once('close', () => clearTimeout(giveUp));
+  });
   return {
     stdout: child.stdout as Readable,
     stderr: child.stderr as Readable,
     exited: exitOf(child),
     // Not after the program ended: the group is gone, and its number can be reused.
     kill: () => {
-      if (child.exitCode === null && child.signalCode === null) endGroup();
+      if (child.pid && child.exitCode === null && child.signalCode === null) endCommandTree(child.pid);
     },
   };
 }
