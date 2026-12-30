@@ -26,6 +26,7 @@ import { clampPercent } from '../../../shared/render-percent';
 import { withVersionAssets } from '../tsx-builder/version-assets';
 import { logEngine } from '../../../logging/log-engine';
 import { cappedConcurrency } from './core-share';
+import { isDiskFull, markOutput, removePartialOutput } from './disk-full';
 import { totalCores } from './queue-settings';
 import type { RenderPhase, RenderQueueJob, RenderStartRequest } from '../../../shared/ipc/types';
 import { renderQueuedStill } from './run-still';
@@ -176,6 +177,7 @@ export async function runRenderJob(
     cleanup();
     return { success: false, error: 'Cancelled' };
   }
+  const before = await markOutput(data.outputPath);
   let outcome: RenderJobOutcome;
   try {
     outcome = await renderBundled(jobId, data, bundled, sink, coreShare);
@@ -183,6 +185,11 @@ export async function runRenderJob(
     outcome = { success: false, error: err instanceof Error ? err.message : String(err) };
   } finally {
     cleanup();
+  }
+  if (!outcome.success && isDiskFull(outcome.error)) {
+    await removePartialOutput(data.outputPath, before).catch((err: unknown) =>
+      log.warn('Could not remove the half-written output', { outputPath: data.outputPath, error: err instanceof Error ? err.message : String(err) }),
+    );
   }
   // Door source that reached outside its own files fails, whatever the render did (T127).
   const confined = confinedBundleId(bundled.bundleUrl);

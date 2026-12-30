@@ -4,6 +4,7 @@
 // ffmpeg's own output gets the line that names the failure instead: its first
 // line is the version banner (ffmpeg-error-line.ts).
 
+import { DISK_FULL_MESSAGE, isDiskFull } from './disk-full';
 import { ffmpegErrorLine, isFfmpegLog } from './ffmpeg-error-line';
 
 const MAX_LENGTH = 240;
@@ -12,6 +13,11 @@ const ERROR_PREFIX = /^(?:Uncaught\s+)?[A-Za-z]*Error:\s*/;
 
 export function plainRenderError(raw: string | undefined): string {
   const lines = (raw ?? '').split(/\r?\n/);
+  if (isDiskFull(raw)) {
+    // A Studio export may have kept its finished video: the row must still say where.
+    const kept = lines.find((l) => l.startsWith('The rendered video was kept'));
+    return kept ? `${DISK_FULL_MESSAGE} ${kept.trim()}` : DISK_FULL_MESSAGE;
+  }
   if (isFfmpegLog(lines)) {
     const cause = ffmpegErrorLine(lines);
     if (!cause) return 'The render failed. Try again.';
