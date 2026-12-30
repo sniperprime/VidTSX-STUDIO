@@ -1,8 +1,8 @@
 // X182: a file dropped OUTSIDE every drop zone must not replace the app.
-// Chromium's default for such a drop is to open the file in the window, and
-// nothing else stops it (main has no `will-navigate` handler for the app
-// window). So every file drag that no zone took has its default cancelled
-// here, on `dragover` (which makes the page the drop target) and on `drop`.
+// Chromium's default for such a drop is to open the file in the window. Main
+// refuses that navigation (platform/navigation-guard.ts); here the drop is not
+// offered at all: every file drag that no zone took has its default cancelled,
+// on `dragover` (which makes the page the drop target) and on `drop`.
 //
 // Who runs first: a zone built on React handlers runs before these listeners
 // (React listens on the root, below `window`) and marks the drag it takes

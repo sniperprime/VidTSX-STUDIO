@@ -42,6 +42,8 @@ import {
 } from './services/packages/pending-open';
 import { IPC } from '../shared/ipc/channels';
 import { logEngine } from '../logging/log-engine';
+import { guardNavigation } from './platform/navigation-guard';
+import { getModuleServerBaseUrl } from './services/module-server';
 import type { SplashHandle } from './splash-window';
 
 /**
@@ -180,6 +182,11 @@ export function createMainWindow(): BrowserWindow {
   installQuitQuestion(win);
   installQuitFlushGuard(win, () => closeDecision() === 'hide' || closeHeldByQuitQuestion());
   installFullScreenEvents(win);
+  guardNavigation(win, {
+    devServerUrl: process.env.ELECTRON_RENDERER_URL,
+    previewBaseUrl: getModuleServerBaseUrl,
+    previewPreload: path.join(__dirname, '../preload/preview-preload.js'),
+  });
 
   if (process.env.ELECTRON_RENDERER_URL) {
     win.loadURL(process.env.ELECTRON_RENDERER_URL);
