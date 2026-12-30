@@ -4,7 +4,9 @@
 // -r / --require / --import / --loader) when that file lies outside the
 // command's folder. An approval binds the exact command (command-identity),
 // but a file named from outside the folder (for example a door upload) could
-// be swapped under the same words. Pure: returns an error message or null.
+// be swapped under the same words. Outside Windows `env` is refused too: it
+// sets variables such as NODE_OPTIONS that load code, and hides the program
+// from these checks. Pure: returns an error message or null.
 
 import path from 'path';
 
@@ -31,6 +33,8 @@ const baseName = (p: string) => path.win32.basename(p).toLowerCase().replace(/\.
 
 const runnerError = (what: string) =>
   `"${what}" fetches or runs other code, so it cannot be sent as a command. Run the project's own script or the tool's file directly (for example "node node_modules/@remotion/cli/remotion-cli.js render ...").`;
+const ENV_ERROR =
+  '"env" can change what a command loads, so it cannot be sent as a command. Name the program itself (for example "node scripts/render.mjs").';
 const outsideError = (option: string, value: string) =>
   `"${option} ${value}" loads code from outside the command's folder, so it cannot be sent as a command. Keep that file inside the folder.`;
 
@@ -47,6 +51,7 @@ function insideFolder(folder: string, value: string, platform: NodeJS.Platform):
 export function codeLoadingError(folder: string, programFile: string, args: readonly string[], platform: NodeJS.Platform = process.platform): string | null {
   const program = baseName(programFile);
   if (RUNNER_PROGRAMS.includes(program)) return runnerError(program);
+  if (program === 'env' && platform !== 'win32') return ENV_ERROR;
   const words = args.map((a) => a.toLowerCase());
   // The first word that names a manager (the program itself, or a script node runs), then its subcommand.
   const managerAt = MANAGERS[program] ? -1 : words.findIndex((w) => !w.startsWith('-') && ((/\.c?js$/.test(w) && MANAGERS[path.win32.basename(w)] !== undefined) || RUNNER_SCRIPTS.includes(path.win32.basename(w))));
