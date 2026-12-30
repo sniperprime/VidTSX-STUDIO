@@ -190,7 +190,7 @@ export async function handleFileImport(
     const targetDir = data.targetFolder ?? getProjectsDir();
     const unreadable = libraryListError(getConfiguredLibraryRoot(), targetDir);
     if (unreadable) return { importedFiles: [], error: unreadable };
-    return await importFilesInto(data.sourcePaths, targetDir);
+    return await importFilesInto(data, targetDir);
   } catch (err) {
     const error = err instanceof Error ? err.message : 'Failed to import files';
     return { importedFiles: [], error };

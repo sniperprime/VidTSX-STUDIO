@@ -71,6 +71,8 @@ export interface FileCreateFolderResponse {
 export interface FileImportRequest {
   sourcePaths: string[];
   targetFolder?: string;
+  /** The caller can show files still in iCloud and offer to try again. */
+  reportNotDownloaded?: boolean;
 }
 export interface FileImportResponse {
   importedFiles: string[];

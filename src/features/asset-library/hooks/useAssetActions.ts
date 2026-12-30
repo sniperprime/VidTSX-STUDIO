@@ -12,7 +12,7 @@ export function useAssetActions({ currentPath, onChanged }: UseAssetActionsParam
   const [waiting, setWaiting] = useState<{ message: string; paths: string[]; folder: string } | null>(null);
 
   const importPaths = useCallback(async (sourcePaths: string[], targetFolder: string) => {
-    const res = await window.api.fileImport({ sourcePaths, targetFolder });
+    const res = await window.api.fileImport({ sourcePaths, targetFolder, reportNotDownloaded: true });
     setWaiting(res.notDownloaded ? { message: res.error ?? '', paths: res.notDownloaded, folder: targetFolder } : null);
     if (res.error && !res.notDownloaded) {
       showToast(res.error, 'error');

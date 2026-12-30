@@ -22,24 +22,29 @@ const inCloud = async (file: string) => file.endsWith('cloud.mp4');
 describe('importFilesInto', () => {
   it('copies, and numbers a name that is taken', async () => {
     const to = await fs.mkdtemp(path.join(tmp, 'to-'));
-    const first = await importFilesInto([from('a.mp4')], to);
-    const second = await importFilesInto([from('a.mp4')], to);
+    const first = await importFilesInto({ sourcePaths: [from('a.mp4')] }, to);
+    const second = await importFilesInto({ sourcePaths: [from('a.mp4')] }, to);
     expect(first).toEqual({ importedFiles: [path.join(to, 'a.mp4')] });
     expect(second).toEqual({ importedFiles: [path.join(to, 'a_1.mp4')] });
   });
 
   it('copies what is here and leaves what is still in iCloud, with nothing half made', async () => {
     const to = await fs.mkdtemp(path.join(tmp, 'to-'));
-    const got = await importFilesInto([from('cloud.mp4'), from('a.mp4')], to, inCloud);
+    const got = await importFilesInto({ sourcePaths: [from('cloud.mp4'), from('a.mp4')], reportNotDownloaded: true }, to, inCloud);
     expect(got.notDownloaded).toEqual([from('cloud.mp4')]);
     expect(got.importedFiles).toEqual([path.join(to, 'a.mp4')]);
     expect(got.error).toBe(notDownloadedMessage([from('cloud.mp4')]));
     expect(await fs.readdir(to)).toEqual(['a.mp4']);
   });
 
+  it('copies an iCloud file as before for a caller that does not ask', async () => {
+    const to = await fs.mkdtemp(path.join(tmp, 'to-'));
+    expect(await importFilesInto({ sourcePaths: [from('cloud.mp4')] }, to, inCloud)).toEqual({ importedFiles: [path.join(to, 'cloud.mp4')] });
+  });
+
   it('fails as before when a file cannot be copied', async () => {
     const to = await fs.mkdtemp(path.join(tmp, 'to-'));
-    await expect(importFilesInto([from('gone.mp4')], to)).rejects.toThrow(/ENOENT/);
+    await expect(importFilesInto({ sourcePaths: [from('gone.mp4')] }, to)).rejects.toThrow(/ENOENT/);
   });
 });
 

@@ -1,9 +1,10 @@
-// Copy picked files into a folder, never over one that is there. A file whose
-// bytes are still in iCloud is reported instead of copied (AC-009.9).
+// Copy picked files into a folder, never over one that is there. For a caller
+// that asks, a file whose bytes are still in iCloud is reported instead of
+// copied (AC-009.9); copying it anyway lets the Mac download it first.
 
 import fs from 'fs/promises';
 import path from 'path';
-import type { FileImportResponse } from '../../../shared/ipc/types';
+import type { FileImportRequest, FileImportResponse } from '../../../shared/ipc/types';
 import { isNotDownloaded } from '../../platform/not-downloaded';
 
 export function notDownloadedMessage(files: readonly string[]): string {
@@ -28,14 +29,14 @@ async function freeName(folder: string, fileName: string): Promise<string> {
 }
 
 export async function importFilesInto(
-  sourcePaths: readonly string[],
+  request: Pick<FileImportRequest, 'sourcePaths' | 'reportNotDownloaded'>,
   folder: string,
   notDownloaded: (file: string) => Promise<boolean> = isNotDownloaded,
 ): Promise<FileImportResponse> {
   const importedFiles: string[] = [];
   const waiting: string[] = [];
-  for (const source of sourcePaths) {
-    if (await notDownloaded(source)) {
+  for (const source of request.sourcePaths) {
+    if (request.reportNotDownloaded && (await notDownloaded(source))) {
       waiting.push(source);
       continue;
     }
