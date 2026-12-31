@@ -3,6 +3,7 @@
 ## Using VidTSX Studio
 
 - [Release notes](release-notes/)
+- [VidTSX Studio on a Mac](macos.md): building from source, what differs, what is not there yet
 - [The render box](render-box/README.md): the local API, the MCP server and the Claude Code hook
 - [Editing a Studio project from outside the app](studio-outside-editing.md)
 

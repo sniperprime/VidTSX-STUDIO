@@ -39,7 +39,7 @@
   </tr>
 </table>
 
-No account and no middleman servers. Bring your own API keys, or use the local models and the Claude subscription you already have. There is no telemetry by default; the one exception is [opt-in crash reporting](#crash-reporting-opt-in), which stays off until you turn it on. Your keys stay on your computer, encrypted with the Windows keystore (DPAPI) when available, and go only to the provider you choose.
+No account and no middleman servers. Bring your own API keys, or use the local models and the Claude subscription you already have. There is no telemetry by default; the one exception is [opt-in crash reporting](#crash-reporting-opt-in), which stays off until you turn it on. Your keys stay on your computer, encrypted with the Windows keystore (DPAPI) when available, or on a Mac with a key kept in the Keychain, and go only to the provider you choose.
 
 ## Download
 
@@ -49,7 +49,7 @@ Get the Windows installer (`VidTSX-Studio-Setup-x.y.z.exe`) from the **[latest r
 >
 > If **Smart App Control** is on, Windows blocks the installer and gives you no "Run anyway" button. The only way to install is to turn it off: **Windows Security → App & browser control → Smart App Control settings → Off**. On some versions of Windows 11, it can't be turned back on without reinstalling Windows, so decide before you switch it off.
 >
-> Releases ship for Windows x64 only. On macOS or Linux you can build from source (see below).
+> Releases ship for Windows x64 only. On a Mac with Apple Silicon you can build from source: see [VidTSX Studio on a Mac](docs/macos.md). Linux can be built from source and is untested.
 
 ## What's inside
 
@@ -133,7 +133,7 @@ Text-based editing (edit the video by editing its transcript), the local LLM and
 
 ## Requirements
 
-- Windows 10/11 x64.
+- Windows 10/11 x64. To build on a Mac: Apple Silicon and macOS 15 or later, with [some features not there yet](docs/macos.md#not-available-on-a-mac-yet).
 - For local image generation: a GPU is recommended. NVIDIA cards use the CUDA build of the engine, every other GPU the Vulkan build; CPU offload is automatic when VRAM is tight. Local video and 3D want more VRAM; the AI Models screen checks the fit before anything downloads.
 - AI features need at least one provider key (or a Claude subscription) — except local image, video and 3D models and local whisper transcription, which run fully offline.
 
@@ -144,7 +144,7 @@ git clone https://github.com/hassancs91/VidTSX-STUDIO.git
 cd VidTSX-STUDIO
 pnpm install
 pnpm run dev        # dev app with hot reload
-pnpm run build:win  # Windows installer (dist/)
+pnpm run build:win  # Windows installer (dist/); on a Mac see docs/macos.md
 pnpm test           # unit tests
 pnpm run check:types
 ```

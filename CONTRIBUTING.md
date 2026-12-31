@@ -17,7 +17,12 @@ matching the house rules".
 
 ## Setting up
 
-Windows 10/11 is the development platform. macOS builds are untested.
+Windows 10/11 is the main development platform. A Mac with Apple Silicon also works, see
+[docs/macos.md](docs/macos.md). About 60 unit tests fail
+there, most because they expect Windows paths or programs and some because of a
+[known problem](docs/macos.md#known-problems), so on a Mac compare the names of the failing tests
+before and after your change. A change
+must not alter how the app behaves on Windows.
 
 ```bash
 git clone https://github.com/hassancs91/VidTSX-STUDIO.git

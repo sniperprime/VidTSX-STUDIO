@@ -7,7 +7,8 @@ the binaries it ships with.
 
 ## FFmpeg (full build, GPU proxy encoder) — GPL v3
 
-Used by: Settings › Rendering › *Faster proxy generation (GPU encoder)*.
+Used by: Settings › Rendering › *Faster proxy generation (GPU encoder)*. Windows only; not offered on
+macOS.
 
 VidTSX Studio's bundled ffmpeg is Remotion's stripped build and has no
 hardware encoders. When the user opts in, the app downloads a full FFmpeg
@@ -33,6 +34,7 @@ FFmpeg is a trademark of Fabrice Bellard, originator of the FFmpeg project.
 Used by: AI Models › local image generation. Downloaded from the official
 `leejet/stable-diffusion.cpp` release on first use; its licence `.txt` files
 are kept alongside the binaries under the app's user-data folder `sd-cli/`.
+Not offered on macOS yet.
 
 ## whisper.cpp (`whisper-cli`) — MIT
 
@@ -46,7 +48,7 @@ Copyright (c) 2023-2024 The ggml authors.
 ## AI runtime (background removal and image to 3D)
 
 Used by: AI › Overview › *AI Runtime*. Downloaded from `cdn.vidtsx.com` when the
-user installs it. Each package's own notices ship inside the runtime.
+user installs it (Windows only for now). Each package's own notices ship inside the runtime.
 
 | Component | Licence |
 |---|---|

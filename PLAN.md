@@ -10,7 +10,9 @@ A local-first desktop app for editing talking-head videos with an AI assistant a
 motion graphics, images and video clips. Compositions are TSX, rendered with Remotion.
 AI features use the user's own provider keys, a Claude subscription, or local models.
 
-Releases ship for Windows x64. macOS and Linux can be built from source and are untested.
+Releases ship for Windows x64. macOS (Apple Silicon, 15 or later) is being ported: it builds from
+source, some features are not there yet ([docs/macos.md](docs/macos.md)), and no Mac release is
+published. Linux can be built from source and is untested.
 
 Stack: Electron, electron-vite, React 19, TypeScript (strict), Tailwind CSS 4, Remotion 4.
 Exact versions are in `package.json`.
@@ -26,6 +28,8 @@ Exact versions are in `package.json`.
 4. **One file, one job,** about 300 lines at most.
 5. **Engines stand alone.** Each `src/*-engine/` folder does one kind of work (language models,
    images, video, audio, transcription, search, safety) and knows nothing about the screens.
+6. **Platform differences live in `src/main/platform/`** as functions that take the platform as a
+   parameter, so both the Windows and the macOS case can be tested on either.
 
 ## Where things live
 
@@ -56,8 +60,9 @@ There are no accounts, no VidTSX server and no cloud storage. Network use is lim
 
 ### Keys stay in the main process
 
-Provider keys are encrypted at rest with Electron `safeStorage` (DPAPI on Windows) when it is
-available, and are added to requests in the main process. The renderer only learns whether a key exists. No secret
+Provider keys are encrypted at rest with Electron `safeStorage` (DPAPI on Windows, the Keychain on
+macOS) when it is available, and are added to requests in the main process. On macOS a key is never
+saved unencrypted. The renderer only learns whether a key exists. No secret
 ships in the app bundle.
 
 ### IPC safety
