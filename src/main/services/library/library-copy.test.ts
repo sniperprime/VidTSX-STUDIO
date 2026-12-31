@@ -89,6 +89,23 @@ describe('copyLibrary', () => {
     expect((await readJournal(opts.journal)).size).toBe(1);
   });
 
+  it('keeps every date exactly, also dates written by the system clock', async () => {
+    // The index compares the date exactly. A date set by a test is a whole millisecond; a real one is not.
+    for (let i = 0; i < 30; i += 1) await put(opts.from, `stills/${i}.png`, `still ${i}`);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    await copyLibrary(opts);
+    expect(await picture(opts.staging)).toEqual(await picture(opts.from));
+  });
+
+  it('leaves a file whose original goes before the copy is dated to the settling pass', async () => {
+    const copyFile = async (from: string, to: string) => {
+      await fs.copyFile(from, to);
+      if (from.endsWith('one.mp3')) await fs.rm(from);
+    };
+    expect((await copyLibrary({ ...opts, copyFile })).unsettled).toEqual(['music/one.mp3']);
+    await expect(fs.stat(path.join(opts.staging, 'music/one.mp3'))).rejects.toThrow();
+  });
+
   it('refuses a copy whose bytes differ, after a second try', async () => {
     let tries = 0;
     const copyFile = async (from: string, to: string) => {

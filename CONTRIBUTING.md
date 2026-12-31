@@ -18,10 +18,9 @@ matching the house rules".
 ## Setting up
 
 Windows 10/11 is the main development platform. A Mac with Apple Silicon also works, see
-[docs/macos.md](docs/macos.md). About 60 unit tests fail
-there, most because they expect Windows paths or programs and some because of a
-[known problem](docs/macos.md#known-problems), so on a Mac compare the names of the failing tests
-before and after your change. A change
+[docs/macos.md](docs/macos.md). About 50 unit tests fail
+there, most because they expect Windows paths or programs, so on a Mac compare the names of the
+failing tests before and after your change. A change
 must not alter how the app behaves on Windows.
 
 ```bash

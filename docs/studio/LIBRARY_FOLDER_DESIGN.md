@@ -66,7 +66,8 @@ still holds the old library, so the text adds: "Files you added since the switch
 2. **Copy** into `<chosen folder>.vidtsx-copy` beside it, one file at a time, with Windows' own file copy.
    It keeps the exact modified date. The index compares that date, and writing it back by hand does not
    match (measured on this PC: 5 of 200 files, against 200 of 200). A mismatch would make the Studio
-   measure every file again.
+   measure every file again. The macOS file copy does not keep the date, so on a Mac it is then set
+   from the original with `touch -r`, which is exact to the nanosecond (Node's `utimes` is not).
 3. **Verify** each file: size, date and full SHA-256 against the original. A journal beside the copy
    records each verified file.
 4. **Ask to restart.** The dialog names any running work, with the same check as "Restart & install".

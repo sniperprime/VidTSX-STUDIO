@@ -74,9 +74,6 @@ The app switches these off and says "Not available on Mac yet."
 
 ## Known problems
 
-- **Moving the asset library to another folder does not work.** The copy stops and says a file
-  "didn't match its original". The library stays in the old folder and nothing is lost. The app
-  offers to remove the unfinished copy.
 - If a project folder is reached through a symbolic link, the TSX Creator may not show that a render
   is waiting. The Queue screen still lists it.
 

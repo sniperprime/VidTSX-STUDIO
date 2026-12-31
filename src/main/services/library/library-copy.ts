@@ -1,15 +1,20 @@
 // Copies a library into a temporary folder and verifies every file. Reads the
-// original only. Windows' own file copy is used because it keeps the exact
-// modified date, which the library index compares (LIBRARY_FOLDER_DESIGN.md 4).
+// original only. The system's own file copy is used, and each copy keeps the
+// exact modified date of its original, which the library index compares
+// (LIBRARY_FOLDER_DESIGN.md 4).
 
 import { createHash } from 'crypto';
 import { createReadStream } from 'fs';
 import fs from 'fs/promises';
 import path from 'path';
 import { pipeline } from 'stream/promises';
+import { keepFileDate } from '../../platform/keep-file-date';
+import { logEngine } from '../../../logging/log-engine';
 import { appendJournal, readJournal, type JournalEntry } from './library-copy-journal';
 import { LibraryCopyError } from './library-copy-errors';
 import { COPY_MARKER_REL, listLibrary, type LibraryListing, type ListedFile } from './library-listing';
+
+const log = logEngine.createLogger('LibraryCopy');
 
 /** Drives formatted as exFAT or FAT keep dates to two seconds. */
 const DATE_SLACK_MS = 2_000;
@@ -89,6 +94,10 @@ async function copyVerified(opts: CopyLibraryOptions, rel: string): Promise<Jour
     try {
       const before = await fs.stat(from);
       await copy(from, to);
+      // Not fatal here: a wrong date or a gone original is caught by the checks below.
+      await keepFileDate(from, to).catch((err: unknown) => {
+        log.warn('Could not set the date of a copied file', { rel, error: err instanceof Error ? err.message : String(err) });
+      });
       const [want, got] = await Promise.all([sha256(from, opts.signal), sha256(to, opts.signal)]);
       const [after, staged] = await Promise.all([fs.stat(from), fs.stat(to)]);
       if (before.size !== after.size || before.mtimeMs !== after.mtimeMs) return null;
