@@ -339,7 +339,8 @@ test("T143: the page's own window.close() asks before quitting, and hides to the
     await expect.poll(async () => (await listJobs(page)).find((j) => j.id === id)?.status, { timeout: 60_000 }).toBe('rendering');
 
     // Tray off, a render running: the page's close asks first, like the X; "keep" keeps the window.
-    // A Mac asks nothing there, as closing does not quit (mac-lifecycle.spec.ts covers that close).
+    // A Mac asks nothing there, as closing does not quit. The page's own close with Keep running
+    // off is not tested on a Mac: mac-lifecycle.spec.ts closes through the window, not the page.
     const askedOnClose = process.platform === 'darwin' ? 0 : 1;
     if (process.platform !== 'darwin') {
       await page.evaluate(() => window.close());

@@ -34,7 +34,7 @@ The app and a `.dmg` are written to `dist/`. If the build stops because it ran o
 
 This app is **not signed**. It is for your own testing on the computer that built it. macOS refuses
 an unsigned app that was downloaded from somewhere else, and may call it damaged, so do not pass it
-around. An unsigned app also shows **no notifications**: macOS only shows them for signed apps. The
+around. An unsigned app may also show **no notifications**, because Electron needs a signed app for them. The
 app keeps working, so look at the Queue screen for the state of your renders.
 
 ## What works differently
