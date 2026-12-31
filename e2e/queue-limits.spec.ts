@@ -84,7 +84,7 @@ test('render queue limits: refusals, two at once, raising starts the next, low p
     // run) its browser and ffmpeg start 20 s or more later, so the wait is long.
     const pid = app.process().pid as number;
     await expect.poll(() => {
-      const procs = descendantPriorities(pid, /^(chrome-headless-shell|ffmpeg|remotion)\.exe$/i);
+      const procs = descendantPriorities(pid, /^(chrome-headless-shell|ffmpeg|remotion)(\.exe)?$/i);
       return procs.length > 0 && procs.every((p) => p.priority < 8);
     }, { timeout: 120_000, intervals: [1_000] }).toBe(true);
 

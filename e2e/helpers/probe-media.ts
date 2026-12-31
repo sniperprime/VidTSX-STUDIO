@@ -2,10 +2,10 @@
 // in memory (no tools needed), and the colour in the middle of a rendered
 // video's frame, read back with the bundled ffmpeg.
 import { execFileSync } from 'node:child_process';
-import { join } from 'node:path';
+import { bundledBinary } from './bundled-binary';
 import { crc32, deflateSync } from 'node:zlib';
 
-const FFMPEG = join(process.cwd(), 'node_modules', '@remotion', 'compositor-win32-x64-msvc', 'ffmpeg.exe');
+const FFMPEG = bundledBinary('ffmpeg');
 
 function chunk(type: string, data: Buffer): Buffer {
   const head = Buffer.alloc(4);
@@ -58,8 +58,8 @@ export function toneWav(seconds = 1): Buffer {
 
 /** The RGB colour at the middle of the frame `seconds` into `video`. */
 export function middlePixel(video: string, width: number, height: number, seconds = 0.5): [number, number, number] {
-  const raw = execFileSync(FFMPEG, ['-v', 'error', '-ss', String(seconds), '-i', video, '-frames:v', '1',
-    '-f', 'image2pipe', '-vcodec', 'rawvideo', '-pix_fmt', 'rgb24', '-'], { maxBuffer: 64 * 1024 * 1024 });
+  const raw = execFileSync(FFMPEG.path, ['-v', 'error', '-ss', String(seconds), '-i', video, '-frames:v', '1',
+    '-f', 'image2pipe', '-vcodec', 'rawvideo', '-pix_fmt', 'rgb24', '-'], { maxBuffer: 64 * 1024 * 1024, env: FFMPEG.env });
   const at = (Math.floor(height / 2) * width + Math.floor(width / 2)) * 3;
   return [raw[at], raw[at + 1], raw[at + 2]];
 }

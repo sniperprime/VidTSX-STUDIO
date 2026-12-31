@@ -4,11 +4,12 @@
 // one untouched; a chosen folder that is gone is reported and never made again.
 import { test, expect, type ElectronApplication, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { launch, mainWindow, closeApp, killApp, callApi } from './helpers/app';
 import { seriousViolations } from './helpers/a11y';
+import { macKillTree, macMainPids } from './helpers/mac-processes';
 
 const SHOTS = process.env.VIDTSX_LIBRARY_FOLDER_SHOTS;
 const FILES = ['hill.svg', 'lake.svg', 'logos/mark.svg'];
@@ -52,19 +53,25 @@ function seedLibrary(root: string): void {
 }
 
 async function inTemp(name: string, body: (profile: string, dir: string) => Promise<void>): Promise<void> {
-  const dir = mkdtempSync(join(tmpdir(), `vidtsx-library-folder-${name}-`));
+  const made = mkdtempSync(join(tmpdir(), `vidtsx-library-folder-${name}-`));
+  // The app shows folders by their real path, and a Mac's temp folder is reached through a link.
+  const dir = process.platform === 'darwin' ? realpathSync(made) : made;
   const profile = join(dir, 'profile');
   mkdirSync(profile);
   try {
     await body(profile, dir);
   } finally {
-    for (const pid of mainPids(profile)) execFileSync('taskkill', ['/PID', String(pid), '/T', '/F'], { stdio: 'ignore' });
+    for (const pid of mainPids(profile)) {
+      if (process.platform === 'darwin') macKillTree(pid);
+      else execFileSync('taskkill', ['/PID', String(pid), '/T', '/F'], { stdio: 'ignore' });
+    }
     rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
   }
 }
 
 /** The main processes of the app running on this test's own profile. */
 function mainPids(profile: string): number[] {
+  if (process.platform === 'darwin') return macMainPids(profile);
   const script = "Get-CimInstance Win32_Process -Filter \"Name='electron.exe'\" | Where-Object { $_.CommandLine -and $_.CommandLine.Contains($env:PROFILE_DIR) -and -not $_.CommandLine.Contains('--type=') } | ForEach-Object { $_.ProcessId }";
   const out = execFileSync('powershell', ['-NoProfile', '-Command', script], { env: { ...process.env, PROFILE_DIR: profile }, encoding: 'utf8' });
   return out.split(/\s+/).filter(Boolean).map(Number);

@@ -47,6 +47,20 @@ function exited(app: ElectronApplication, ms: number): Promise<boolean> {
   });
 }
 
+const mainWindows = (app: ElectronApplication) =>
+  app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => w.webContents.getURL().includes('renderer/index.html')).length);
+
+/** What closing the window does with the tray off: Windows quits the app. A Mac
+ *  closes the window and keeps running, with the Dock to bring it back. */
+async function expectClosed(app: ElectronApplication): Promise<void> {
+  if (process.platform !== 'darwin') {
+    expect(await exited(app, 30_000)).toBe(true);
+    return;
+  }
+  await expect.poll(() => mainWindows(app), { timeout: 15_000 }).toBe(0);
+  expect(await exited(app, 5_000)).toBe(false);
+}
+
 /** A second launch on the same profile, as a double-click would be. */
 async function secondLaunch(profile: string): Promise<number | null> {
   const env = { ...process.env };
@@ -93,7 +107,7 @@ test('setting off: closing the window quits the app as before', async () => {
     expect(res.settings.closeToTray).toBe(false);
     expect(await trayModel(app)).toBeNull();
     await closeWindow(app);
-    expect(await exited(app, 30_000)).toBe(true);
+    await expectClosed(app);
   } finally {
     await closeApp(app).catch(() => undefined);
     rmSync(profile, { recursive: true, force: true });
@@ -109,7 +123,13 @@ test('tray cannot be made: closing the window quits and the reason is logged', a
     const res = await callApi<{ success: boolean }>(page, 'backgroundSettingsSet', { closeToTray: true });
     expect(res.success).toBe(true);
     await closeWindow(app);
-    expect(await exited(app, 30_000)).toBe(true);
+    if (process.platform === 'darwin') {
+      // No tray is needed on a Mac: the window is hidden and the Dock shows it again.
+      await expect.poll(() => windowVisible(app), { timeout: 15_000 }).toBe(false);
+      expect(await exited(app, 5_000)).toBe(false);
+    } else {
+      expect(await exited(app, 30_000)).toBe(true);
+    }
     const logs = readdirSync(join(profile, 'logs')).map((f) => readFileSync(join(profile, 'logs', f), 'utf8')).join('\n');
     expect(logs).toContain('Could not create the tray icon, so closing the window will quit the app');
   } finally {
@@ -319,10 +339,14 @@ test("T143: the page's own window.close() asks before quitting, and hides to the
     await expect.poll(async () => (await listJobs(page)).find((j) => j.id === id)?.status, { timeout: 60_000 }).toBe('rendering');
 
     // Tray off, a render running: the page's close asks first, like the X; "keep" keeps the window.
-    await page.evaluate(() => window.close());
-    await expect.poll(asks, { timeout: 15_000 }).toBe(1);
-    expect(await mainWindowCount(app)).toBe(1);
-    expect(await windowVisible(app)).toBe(true);
+    // A Mac asks nothing there, as closing does not quit (mac-lifecycle.spec.ts covers that close).
+    const askedOnClose = process.platform === 'darwin' ? 0 : 1;
+    if (process.platform !== 'darwin') {
+      await page.evaluate(() => window.close());
+      await expect.poll(asks, { timeout: 15_000 }).toBe(1);
+      expect(await mainWindowCount(app)).toBe(1);
+      expect(await windowVisible(app)).toBe(true);
+    }
 
     // Tray on: the page's close hides the window to the tray, as the X does.
     expect((await callApi<{ success: boolean }>(page, 'backgroundSettingsSet', { closeToTray: true })).success).toBe(true);
@@ -331,7 +355,7 @@ test("T143: the page's own window.close() asks before quitting, and hides to the
     await expect.poll(() => windowVisible(app), { timeout: 15_000 }).toBe(false);
     expect(await mainWindowCount(app)).toBe(1);
     expect(await trayNotices(app)).toBe(1);
-    expect(await asks()).toBe(1);
+    expect(await asks()).toBe(askedOnClose);
 
     await trayAct(app, 'open');
     await expect.poll(() => windowVisible(app), { timeout: 15_000 }).toBe(true);

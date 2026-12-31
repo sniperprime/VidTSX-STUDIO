@@ -1,6 +1,8 @@
 // Lists the processes a test's app started (its whole child tree), so a test
-// can prove nothing is left running. Windows only: reads Win32_Process once.
+// can prove nothing is left running. Windows reads Win32_Process once; macOS
+// asks ps (mac-processes.ts).
 import { execFileSync } from 'node:child_process';
+import { macDescendants, macProcesses, macRenderProcesses } from './mac-processes';
 
 interface Proc {
   ProcessId: number;
@@ -20,6 +22,7 @@ function allProcesses(): Proc[] {
 
 /** Names of every process below `rootPid` (children, grandchildren, ...). */
 export function descendantProcessNames(rootPid: number): string[] {
+  if (process.platform === 'darwin') return macDescendants(rootPid).map((p) => p.name);
   const procs = allProcesses();
   const names: string[] = [];
   const seen = new Set<number>([rootPid]);
@@ -45,6 +48,10 @@ interface ProcWithPriority extends Proc {
 /** Name and base priority (8 = normal, 6 = below normal) of every process
  *  below `rootPid` whose name matches `pattern`. */
 export function descendantPriorities(rootPid: number, pattern: RegExp): Array<{ name: string; priority: number }> {
+  // A Mac has nice values: anything above 0 reads as Windows' below normal (6).
+  if (process.platform === 'darwin') {
+    return macDescendants(rootPid).filter((p) => pattern.test(p.name)).map((p) => ({ name: p.name, priority: p.nice > 0 ? 6 : 8 }));
+  }
   const raw = execFileSync(
     'powershell.exe',
     ['-NoProfile', '-Command', 'Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,Name,Priority | ConvertTo-Json -Compress'],
@@ -92,6 +99,9 @@ const STATE_SCRIPT = (pids: number[]) => [
 /** CPU use and suspended state of these processes (gone ones are left out). */
 export function processStates(pids: number[]): RenderProcState[] {
   if (pids.length === 0) return [];
+  if (process.platform === 'darwin') {
+    return macProcesses(pids).map((p) => ({ pid: p.pid, name: p.name, cpu: p.cpu, suspended: p.stat.startsWith('T') }));
+  }
   const out = execFileSync('powershell.exe', ['-NoProfile', '-Command', STATE_SCRIPT(pids)], { encoding: 'utf8' });
   return out.split(/\r?\n/).filter(Boolean).map((line) => {
     const [pid, name, cpu, all] = line.trim().split('|');
@@ -101,6 +111,7 @@ export function processStates(pids: number[]): RenderProcState[] {
 
 /** Pids of the render processes (browser, ffmpeg, compositor) below `rootPid`. */
 export function renderPidsBelow(rootPid: number): number[] {
+  if (process.platform === 'darwin') return macRenderProcesses(rootPid).map((p) => p.pid);
   const procs = allProcesses();
   const found: number[] = [];
   const seen = new Set<number>([rootPid]);

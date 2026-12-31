@@ -107,19 +107,23 @@ test('quit with a render running asks: keep rendering cancels (window and tray),
     const id = await startRender(page, profile);
 
     // Window close: asked, "Keep rendering", the window stays and the render goes on.
-    await closeWindow(app);
-    await expect.poll(() => asks(app)).toBe(1);
-    expect(await windowVisible(app)).toBe(true);
-    expect(app.process().exitCode).toBeNull();
+    // On a Mac closing does not quit, so only the Quit below asks.
+    const askedOnClose = process.platform === 'darwin' ? 0 : 1;
+    if (process.platform !== 'darwin') {
+      await closeWindow(app);
+      await expect.poll(() => asks(app)).toBe(1);
+      expect(await windowVisible(app)).toBe(true);
+      expect(app.process().exitCode).toBeNull();
+    }
 
     // Tray Quit (tray on, window hidden): asked again, kept.
     expect((await callApi<{ success: boolean }>(page, 'backgroundSettingsSet', { closeToTray: true })).success).toBe(true);
     await expect.poll(() => trayModel(app)).not.toBeNull();
     await closeWindow(app);
     await expect.poll(() => windowVisible(app)).toBe(false);
-    expect(await asks(app)).toBe(1); // hiding to the tray is not quitting
+    expect(await asks(app)).toBe(askedOnClose); // hiding to the tray is not quitting
     await trayAct(app, 'quit');
-    await expect.poll(() => asks(app)).toBe(2);
+    await expect.poll(() => asks(app)).toBe(askedOnClose + 1);
     await new Promise((r) => setTimeout(r, 2_000));
     expect(app.process().exitCode).toBeNull();
     expect((await listJobs(page)).find((j) => j.id === id)?.status).toBe('rendering');

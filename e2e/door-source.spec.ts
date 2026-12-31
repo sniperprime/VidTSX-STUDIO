@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { launch, mainWindow, closeApp, callApi } from './helpers/app';
 import { doorCall, openDoor, testPort } from './helpers/door';
+import { bundledBinary } from './helpers/bundled-binary';
 
 const SOURCE = `import React from 'react';
 import { AbsoluteFill, interpolate, useCurrentFrame } from 'remotion';
@@ -25,13 +26,13 @@ const Shot: React.FC<{ title?: string }> = ({ title }) => {
 };
 export default Shot;
 `;
-const FFPROBE = join(process.cwd(), 'node_modules', '@remotion', 'compositor-win32-x64-msvc', 'ffprobe.exe');
+const FFPROBE = bundledBinary('ffprobe');
 
 interface Job { id: string; state: string; outputFile: string; error?: string }
 
 /** One POST with curl, the way a script on another machine would send it. */
 function curlSubmit(port: number, token: string, bodyFile: string): { status: number; body: Record<string, unknown> } {
-  const out = execFileSync('curl.exe', [
+  const out = execFileSync(process.platform === 'win32' ? 'curl.exe' : 'curl', [
     '-s', '-w', '\\n%{http_code}', '-X', 'POST', `http://127.0.0.1:${port}/v1/renders`,
     '-H', `Authorization: Bearer ${token}`, '-H', 'Content-Type: application/json', '-H', 'X-Caller-Name: e2e-curl',
     '--data-binary', `@${bodyFile}`,
@@ -95,8 +96,8 @@ test('curl submits TSX source through the door and it renders', async () => {
 
     // Play it back: a video stream of 45 frames at 320x180.
     const out = join(videos, 'outside', last.outputFile);
-    const probe = JSON.parse(execFileSync(FFPROBE, ['-v', 'error', '-count_frames', '-select_streams', 'v:0',
-      '-show_entries', 'stream=width,height,nb_read_frames', '-of', 'json', out], { encoding: 'utf8' })) as { streams: Array<{ width: number; height: number; nb_read_frames: string }> };
+    const probe = JSON.parse(execFileSync(FFPROBE.path, ['-v', 'error', '-count_frames', '-select_streams', 'v:0',
+      '-show_entries', 'stream=width,height,nb_read_frames', '-of', 'json', out], { encoding: 'utf8', env: FFPROBE.env })) as { streams: Array<{ width: number; height: number; nb_read_frames: string }> };
     expect(probe.streams[0]).toMatchObject({ width: 320, height: 180, nb_read_frames: '45' });
 
     // Clearing the finished row removes the stored source; the video stays.

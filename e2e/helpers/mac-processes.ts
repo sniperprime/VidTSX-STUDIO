@@ -8,23 +8,28 @@ interface MacProc {
   pid: number;
   ppid: number;
   stat: string;
+  nice: number;
+  /** CPU seconds used so far. */
+  cpu: number;
   name: string;
 }
 
 const RENDER = /^(chrome-headless-shell|chrome|ffmpeg|ffprobe|remotion)$/i;
 
 function allProcesses(): MacProc[] {
-  const out = execFileSync('ps', ['-A', '-o', 'pid=,ppid=,stat=,comm='], { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
+  const out = execFileSync('ps', ['-A', '-o', 'pid=,ppid=,stat=,nice=,time=,comm='], { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
   const rows: MacProc[] = [];
   for (const line of out.split('\n')) {
-    const m = /^\s*(\d+)\s+(\d+)\s+(\S+)\s+(.+?)\s*$/.exec(line);
-    if (m) rows.push({ pid: Number(m[1]), ppid: Number(m[2]), stat: m[3], name: m[4].split('/').pop() ?? m[4] });
+    const m = /^\s*(\d+)\s+(\d+)\s+(\S+)\s+(-?\d+)\s+([\d:.]+)\s+(.+?)\s*$/.exec(line);
+    if (!m) continue;
+    const cpu = m[5].split(':').reduce((total, part) => total * 60 + Number(part), 0);
+    rows.push({ pid: Number(m[1]), ppid: Number(m[2]), stat: m[3], nice: Number(m[4]), cpu, name: m[6].split('/').pop() ?? m[6] });
   }
   return rows;
 }
 
-/** Render processes anywhere below `rootPid`. */
-export function macRenderProcesses(rootPid: number): MacProc[] {
+/** Every process below `rootPid` (children, grandchildren, ...). */
+export function macDescendants(rootPid: number): MacProc[] {
   const procs = allProcesses();
   const below = new Set<number>([rootPid]);
   let grew = true;
@@ -37,7 +42,39 @@ export function macRenderProcesses(rootPid: number): MacProc[] {
       }
     }
   }
-  return procs.filter((p) => p.pid !== rootPid && below.has(p.pid) && RENDER.test(p.name));
+  return procs.filter((p) => p.pid !== rootPid && below.has(p.pid));
+}
+
+/** Render processes anywhere below `rootPid`. */
+export function macRenderProcesses(rootPid: number): MacProc[] {
+  return macDescendants(rootPid).filter((p) => RENDER.test(p.name));
+}
+
+/** These processes as they are now (gone ones are left out). */
+export function macProcesses(pids: number[]): MacProc[] {
+  const wanted = new Set(pids);
+  return allProcesses().filter((p) => wanted.has(p.pid) && !p.stat.startsWith('Z'));
+}
+
+/** Kill `rootPid` and everything below it, as `taskkill /T /F` does on Windows. */
+export function macKillTree(rootPid: number): void {
+  // Listed before the first kill: a child of a dead process moves to pid 1.
+  for (const pid of [rootPid, ...macDescendants(rootPid).map((p) => p.pid)]) {
+    try {
+      process.kill(pid, 'SIGKILL');
+    } catch {
+      // Already gone.
+    }
+  }
+}
+
+/** The main processes of an app started on `profile` (helpers carry --type=). */
+export function macMainPids(profile: string): number[] {
+  const out = execFileSync('ps', ['-A', '-ww', '-o', 'pid=,command='], { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
+  return out
+    .split('\n')
+    .filter((line) => line.includes(`--user-data-dir=${profile}`) && !line.includes('--type='))
+    .map((line) => Number(line.trim().split(/\s+/)[0]));
 }
 
 /** Those of `seen` that still run, under the same name. */

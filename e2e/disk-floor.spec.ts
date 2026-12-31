@@ -32,7 +32,8 @@ test('disk floor: a render waits while its drive is under the floor and starts w
   const profile = mkdtempSync(join(tmpdir(), 'vidtsx-disk-'));
   const tsx = join(profile, 'disk-floor.tsx');
   writeFileSync(tsx, TSX, 'utf8');
-  const drive = parse(profile).root.replace(/[\\/]+$/, '').toUpperCase();
+  // The app names a drive by its letter on Windows and by the volume root, "/", on a Mac.
+  const drive = parse(profile).root.replace(/[\\/]+$/, '').toUpperCase() || parse(profile).root;
   const app = await launch(profile);
   try {
     const page = await mainWindow(app);

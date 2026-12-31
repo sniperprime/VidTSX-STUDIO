@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { launch, mainWindow, callApi, listJobs, openQueue, row } from './helpers/app';
 import { seedProject, openProject } from './helpers/studio-project';
+import { macKillTree } from './helpers/mac-processes';
 
 test.skip(process.platform !== 'darwin', 'macOS window lifecycle');
 
@@ -93,9 +94,10 @@ async function withApp(
     await answerQuitQuestion(app, 1);
     await run(app, await shown(app), profile);
   } finally {
-    // This test's own process only, and only if it is still there.
+    // This test's own processes only, and only if the app is still there. The whole
+    // tree: a Mac leaves a killed app's render browser running.
     if (!(await exited(app, 0))) {
-      processes.get(app)!.kill('SIGKILL');
+      macKillTree(processes.get(app)!.pid as number);
       await exited(app, 10_000);
     }
     rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });

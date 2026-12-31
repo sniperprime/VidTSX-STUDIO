@@ -5,6 +5,7 @@ import { expect, _electron as electron, type ElectronApplication, type Page } fr
 import { join, resolve } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { macKillTree } from './mac-processes';
 
 export const ROOT = resolve(__dirname, '..', '..');
 
@@ -136,7 +137,8 @@ export async function killApp(app: ElectronApplication): Promise<void> {
   if (pid === undefined || proc.exitCode !== null) return;
   const exited = new Promise<void>((r) => proc.once('exit', () => r()));
   try {
-    execFileSync('taskkill', ['/PID', String(pid), '/T', '/F'], { stdio: 'ignore' });
+    if (process.platform === 'darwin') macKillTree(pid);
+    else execFileSync('taskkill', ['/PID', String(pid), '/T', '/F'], { stdio: 'ignore' });
   } catch {
     // Already gone.
   }

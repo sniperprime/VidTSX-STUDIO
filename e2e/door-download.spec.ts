@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { launch, mainWindow, closeApp, callApi } from './helpers/app';
 import { doorCall, openDoor, testPort } from './helpers/door';
+import { bundledBinary } from './helpers/bundled-binary';
 
 const SOURCE = `import React from 'react';
 import { AbsoluteFill, interpolate, useCurrentFrame } from 'remotion';
@@ -18,7 +19,7 @@ export default () => {
   return <AbsoluteFill style={{ backgroundColor: '#123' }}><div style={{ position: 'absolute', left: x, top: 70, width: 40, height: 40, background: '#f66' }} /></AbsoluteFill>;
 };
 `;
-const FFPROBE = join(process.cwd(), 'node_modules', '@remotion', 'compositor-win32-x64-msvc', 'ffprobe.exe');
+const FFPROBE = bundledBinary('ffprobe');
 
 test('a script downloads a finished render by job id and it plays', async () => {
   test.setTimeout(240_000);
@@ -58,8 +59,8 @@ test('a script downloads a finished render by job id and it plays', async () => 
     // The downloaded file plays: 60 frames at 320x180.
     const local = join(profile, 'downloaded.mp4');
     writeFileSync(local, resumed);
-    const probe = JSON.parse(execFileSync(FFPROBE, ['-v', 'error', '-count_frames', '-select_streams', 'v:0',
-      '-show_entries', 'stream=width,height,nb_read_frames', '-of', 'json', local], { encoding: 'utf8' })) as { streams: Array<{ width: number; height: number; nb_read_frames: string }> };
+    const probe = JSON.parse(execFileSync(FFPROBE.path, ['-v', 'error', '-count_frames', '-select_streams', 'v:0',
+      '-show_entries', 'stream=width,height,nb_read_frames', '-of', 'json', local], { encoding: 'utf8', env: FFPROBE.env })) as { streams: Array<{ width: number; height: number; nb_read_frames: string }> };
     expect(probe.streams[0]).toMatchObject({ width: 320, height: 180, nb_read_frames: '60' });
 
     // A path is never taken; a deleted output gets 410.

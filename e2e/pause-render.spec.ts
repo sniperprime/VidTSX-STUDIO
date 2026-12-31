@@ -17,11 +17,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { launch, mainWindow, closeApp, killApp, callApi, listJobs, openQueue, row, ROOT } from './helpers/app';
 import { processStates, renderPidsBelow } from './helpers/processes';
+import { bundledBinary } from './helpers/bundled-binary';
 
 const FRAMES = 1800;
 const PAUSE_MS = Number(process.env.PAUSE_RENDER_SECONDS ?? 15) * 1000;
 const TIMEOUT_SECONDS = process.env.PAUSE_RENDER_TIMEOUT_SECONDS ? Number(process.env.PAUSE_RENDER_TIMEOUT_SECONDS) : undefined;
-const FFPROBE = join(ROOT, 'node_modules', '@remotion', 'compositor-win32-x64-msvc', 'ffprobe.exe');
+const FFPROBE = bundledBinary('ffprobe');
 
 const TSX = `import React from 'react';
 import { AbsoluteFill, interpolate, useCurrentFrame } from 'remotion';
@@ -37,7 +38,7 @@ export default Shot;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function frameCount(file: string): number {
-  const out = execFileSync(FFPROBE, ['-v', 'error', '-count_frames', '-select_streams', 'v:0', '-show_entries', 'stream=nb_read_frames', '-of', 'csv=p=0', file], { encoding: 'utf8' });
+  const out = execFileSync(FFPROBE.path, ['-v', 'error', '-count_frames', '-select_streams', 'v:0', '-show_entries', 'stream=nb_read_frames', '-of', 'csv=p=0', file], { encoding: 'utf8', env: FFPROBE.env });
   return Number(/\d+/.exec(out)?.[0] ?? 0);
 }
 
